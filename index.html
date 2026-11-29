@@ -997,6 +997,11 @@ async function renderDashboard(){
       ${dbKpi('On leave / off', t.onLeave+t.weekOff, '', (d.pendingLeaves||0)+' leave pending', 'var(--violet)', DI.leaf, dbSpark(tr.map(x=>x.leave),'var(--violet)',trL), prev?dbDelta(t.onLeave, prev.leave, false, '', 'Leave compared with the previous day'):'', "go('leave')", {prev: prev?'Previous day on leave: '+prev.leave:''})}
     </div>
     <div class="dgrid">
+      <div class="card chart-card tr-card s12"><div class="ch"><div><h3>Attendance trend</h3><div class="chart-sub" id="dbTrendSub">Daily headcount and attendance rate</div></div></div>
+        <div id="dbTrTools"></div>
+        <div id="dbTrend"><div class="skel skel-row" style="height:230px"></div></div></div>
+    </div>
+    <div class="dgrid">
       <div class="card chart-card s4"><div class="ch"><div><h3>Today at a glance</h3><div class="chart-sub">${fmtDW(d.today)} · ${t.total} employees</div></div></div>
         <div class="donut-wrap">${donutChart([
           {n:'Present',v:t.present,c:'var(--good)'},{n:'Half Day',v:t.halfDay,c:'var(--warn)'},
@@ -1007,11 +1012,8 @@ async function renderDashboard(){
           return `<div class="td-stats"><div><span>In office now</span><b>${inNow}</b></div><div><span>Punched out</span><b>${done}</b></div>
             <div><span>Avg punch-in</span><b>${ins.length?hm(Math.round(ins.reduce((a,b)=>a+b,0)/ins.length)):'—'}</b></div>
             <div><span>First in</span><b>${ins.length?hm(Math.min(...ins)):'—'}</b></div></div>`; })()}</div>
-      <div class="card chart-card tr-card s8"><div class="ch"><div><h3>Attendance trend</h3><div class="chart-sub" id="dbTrendSub">Daily headcount and attendance rate</div></div></div>
-        <div id="dbTrTools"></div>
-        <div id="dbTrend"><div class="skel skel-row" style="height:230px"></div></div></div>
-    </div>
-    <div class="card" style="padding:0;margin-bottom:16px;scroll-margin-top:80px" id="dbBoard"></div>`;
+      <div class="card s8 db-board" style="padding:0;scroll-margin-top:80px" id="dbBoard"></div>
+    </div>`;
   } else {
     const workDays = my.present + my.halfDay + my.absent;
     const rate = dbPct(my.present + my.halfDay*0.5, workDays);

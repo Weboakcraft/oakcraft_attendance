@@ -75,17 +75,19 @@ def test_ranges_series_mode_and_compare(make_app):
     # series toggles
     app.page.evaluate("() => dbTrSet('span','30')")
     app.page.wait_for_selector("#dbTrend .tr-svg")
-    bars_all = app.page.locator("#dbTrend .tr-bar").count()
+    assert app.page.locator("#dbTrend .tr-layer").count() == 4          # present, half, leave, absent
     app.page.evaluate("() => dbTrToggle('present')")
-    assert app.page.locator("#dbTrend .tr-bar").count() < bars_all
+    assert app.page.locator("#dbTrend .tr-layer").count() == 3
     app.page.evaluate("() => dbTrToggle('present')")
-    # line mode draws a line per visible series
-    app.page.evaluate("() => dbTrSet('mode','lines')")
-    assert app.page.locator("#dbTrend .tr-bar").count() == 0
-    assert app.page.locator("#dbTrend .tr-line").count() >= 4
-    app.shot("chart-lines")
+    assert app.page.locator("#dbTrend .tr-rate").count() == 1 and app.page.locator("#dbTrend .tr-avg").count() == 1
+    assert app.page.locator("#dbTrend .tr-heat").count() == len(app.page.evaluate("() => DB_TR_POINTS"))
+    # rate view: no headcount bands, the rate line with its area
+    app.page.evaluate("() => dbTrSet('mode','rate')")
+    assert app.page.locator("#dbTrend .tr-layer").count() == 0
+    assert app.page.locator("#dbTrend .tr-rate").count() == 1 and app.page.locator("#dbTrend .tr-area").count() == 1
+    app.shot("chart-rate")
     # compare overlay
-    app.page.evaluate("() => dbTrSet('mode','bars')")
+    app.page.evaluate("() => dbTrSet('mode','flow')")
     assert app.page.locator("#dbTrend .tr-prev").count() == 1
     app.page.evaluate("() => dbTrSet('compare', false)")
     assert app.page.locator("#dbTrend .tr-prev").count() == 0

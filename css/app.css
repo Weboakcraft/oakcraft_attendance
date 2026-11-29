@@ -514,7 +514,7 @@ td .who .em{font-size:11.5px;color:var(--muted)}
 .tr-prevkey i{width:14px;border-top:2px dashed var(--muted)}
 .tr-sum{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;border-radius:13px;overflow:hidden;background:var(--hairline);border:1px solid var(--hairline);margin-bottom:12px}
 .tr-sum>div{background:var(--surface2);padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
-.tr-sum>div>span{font-size:10.5px;font-weight:750;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.tr-sum>div>span:first-child{font-size:10.5px;font-weight:750;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .tr-sum b{font-size:18px;font-weight:800;letter-spacing:-.03em;color:var(--ink)}
 .tr-sum small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tr-sum .delta{align-self:flex-start}
@@ -792,3 +792,41 @@ html.show-intro body{overflow:hidden}
 .td-stats div{padding:10px 12px;border-radius:12px;background:var(--surface2);border:1px solid var(--hairline)}
 .td-stats span{display:block;font-size:10.5px;font-weight:750;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .td-stats b{font-size:18px;font-weight:800;letter-spacing:-.03em}
+
+/* ================= TREND CHART v3 — dark glass "flow" panel =================
+   The panel is dark in both themes on purpose: neon lines and glowing bands
+   read best on navy, and it marks the chart as the centre of the dashboard. */
+.tr-panel{position:relative;border-radius:16px;padding:14px 10px 10px;overflow:hidden;isolation:isolate;
+  background:radial-gradient(600px 220px at 85% -10%,rgba(56,189,248,.16),transparent 70%),radial-gradient(500px 240px at 0% 110%,rgba(99,102,241,.18),transparent 70%),linear-gradient(160deg,#0b1f3a 0%,#0a1830 55%,#071226 100%);
+  border:1px solid rgba(148,197,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 18px 40px -24px rgba(7,18,38,.9)}
+.tr-panel::before{content:"";position:absolute;inset:0;z-index:-1;opacity:.35;pointer-events:none;
+  background-image:radial-gradient(rgba(148,197,255,.22) 1px,transparent 1px);background-size:18px 18px;mask-image:linear-gradient(180deg,#000,transparent 85%);-webkit-mask-image:linear-gradient(180deg,#000,transparent 85%)}
+.tr-panel .tr-svg text{fill:rgba(203,213,225,.72);font-size:10.5px;font-weight:600}
+.tr-panel .tr-svg text.pct{fill:rgba(147,197,253,.75)}
+.tr-panel .tr-svg text.today{fill:#7dd3fc;font-weight:800}
+.tr-panel .tr-svg .g{stroke:rgba(148,163,184,.13);stroke-dasharray:2 5}
+.tr-panel .tr-svg .g0{stroke:rgba(148,163,184,.28)}
+.tr-panel .tr-svg .gv{stroke:rgba(148,163,184,.07)}
+.tr-panel .tr-svg .tr-cross{stroke:#7dd3fc;stroke-width:1;stroke-dasharray:none;opacity:.55}
+.tr-panel .tr-svg .tr-hov{fill:#0b1f3a;stroke:#7dd3fc;stroke-width:3;filter:drop-shadow(0 0 6px rgba(125,211,252,.9))}
+.tr-panel .tr-svg .tr-end{fill:#e0f2fe;stroke:#38bdf8;stroke-width:2.5}
+.tr-panel .tr-svg .tr-pulse{fill:none;stroke:#38bdf8;stroke-width:2;transform-box:fill-box;transform-origin:center;animation:trpulse 2.2s ease-out infinite}
+@keyframes trpulse{0%{transform:scale(1);opacity:.9}100%{transform:scale(3.2);opacity:0}}
+.tr-panel .tr-svg .tr-avg{stroke:rgba(125,211,252,.55);stroke-width:1;stroke-dasharray:6 4}
+.tr-panel .tr-svg .tr-avg-tag rect{fill:rgba(14,165,233,.18);stroke:rgba(125,211,252,.45)}
+.tr-panel .tr-svg .tr-avg-tag text{fill:#bae6fd;font-size:10px;font-weight:800}
+.tr-panel .tr-svg .tr-heat{transition:opacity .2s}
+.tr-panel .tr-tip{border-color:rgba(125,211,252,.3);background:rgba(7,18,38,.92);box-shadow:0 18px 40px -12px rgba(0,0,0,.6),0 0 0 1px rgba(56,189,248,.12)}
+.tr-svg.anim .tr-layer{animation:trrise .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d,0ms);transform-box:fill-box;transform-origin:50% 100%}
+@keyframes trrise{from{opacity:0;transform:scaleY(.2)}to{opacity:1;transform:none}}
+.tr-svg.anim .tr-edge{animation:trfade 1s .3s both}
+.tr-svg.anim .tr-rate,.tr-svg.anim .tr-rate-glow,.tr-svg.anim .tr-late{stroke-dasharray:1;animation:spdraw 1.4s .35s cubic-bezier(.2,.8,.2,1) both}
+.tr-svg.anim .tr-heat{animation:trfade .6s .6s both}
+.tr-heatkey{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 8px 0;font-size:11.5px;color:rgba(203,213,225,.75);font-weight:600}
+.tr-heatkey i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.tr-heatkey .hint{margin-left:auto;color:rgba(148,163,184,.7);font-weight:500}
+@media (max-width:520px){.tr-panel{padding:10px 4px 8px;border-radius:14px}.tr-heatkey .hint{display:none}}
+@media (prefers-reduced-motion: reduce){.tr-panel .tr-svg .tr-pulse{animation:none;opacity:0}}
+.tr-panel .tr-svg{width:auto;max-width:none}
+.tr-panel .tr-svg .tr-opentxt{fill:#7dd3fc;font-size:10px;font-weight:700}
+.tr-svg.anim .tr-open{animation:trfade .6s 1.3s both}
