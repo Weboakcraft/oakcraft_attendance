@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#1b1714">
+<meta name="theme-color" content="#0b1f3a">
 <script>/* apply saved theme early to avoid flash; show the intro on the very first launch */(function(){var d=document.documentElement;try{var t=localStorage.getItem('oc_theme');if(t==='dark'){d.setAttribute('data-theme','dark');}}catch(e){}var seen=false;try{seen=localStorage.getItem('oc_intro_seen')==='1';}catch(e){}if(!seen){d.classList.add('show-intro');}
 /* in-app update: the Android app opens ...?apk=<versionCode>. Remember it, then tidy the URL. */
 try{var q=new URLSearchParams(location.search),v=q.get('apk');
@@ -27,686 +27,7 @@ try{var q=new URLSearchParams(location.search),v=q.get('apk');
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<style>
-/* ============ OAKCRAFT ATTENDANCE — WARM PREMIUM UI (v2) ============
-   Design tokens first. Every screen, chart and component reads these, so the
-   whole app re-themes from this one block (light + dark). */
-:root{
-  color-scheme: light;
-  --font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --bg:#f6f4f0; --surface:#ffffff; --surface2:#faf8f5; --surface3:#f2eee8;
-  --ink:#1c1917; --ink2:#4a4540; --muted:#6f6962;
-  --line:#e6e0d7; --hairline:rgba(28,25,23,.075);
-  --brand:#1b1714; --brand2:#2b241e; --gold:#e3a43a; --gold2:#c98422;
-  --accent:#b8650f; --accent-soft:rgba(227,164,58,.14); --accent-ring:rgba(227,164,58,.32);
-  --blue:#2f6fdb; --aqua:#16a37a; --yellow:#e09a00; --red:#dc4b45; --violet:#6a4fc9; --orange:#e5672f;
-  --good:#15964a; --warn:#f0a91c; --serious:#e07a4c; --crit:#d23f3f; --goodtext:#0e6b33;
-  --shadow:0 1px 2px rgba(28,25,23,.04),0 1px 1px rgba(28,25,23,.03),0 10px 28px -16px rgba(28,25,23,.16);
-  --shadow-md:0 2px 4px rgba(28,25,23,.04),0 16px 36px -18px rgba(28,25,23,.24);
-  --shadow-lg:0 30px 70px -24px rgba(28,25,23,.38);
-  --r:16px; --r-sm:10px; --sbw:252px;
-  --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
-}
-/* ===== DARK THEME (toggled via data-theme="dark" on <html>) ===== */
-:root[data-theme="dark"]{
-  color-scheme: dark;
-  --bg:#0f0d0b; --surface:#191613; --surface2:#151210; --surface3:#221e1a;
-  --ink:#f6f2ec; --ink2:#cdc5ba; --muted:#9a9187;
-  --line:#2e2924; --hairline:rgba(255,245,230,.08);
-  --brand:#0b0907; --brand2:#2a241e;
-  --accent:#f0b356; --accent-soft:rgba(227,164,58,.13); --accent-ring:rgba(227,164,58,.35);
-  --blue:#5b93ec; --aqua:#2bbb8f; --yellow:#e7a52a; --red:#ec6b66; --violet:#9b86f0; --orange:#ef7d4a;
-  --good:#27b25f; --warn:#f0b03a; --serious:#ef8d62; --crit:#ec5c5c; --goodtext:#4fd18a;
-  --shadow:0 1px 2px rgba(0,0,0,.45),0 12px 30px -16px rgba(0,0,0,.7);
-  --shadow-md:0 2px 4px rgba(0,0,0,.4),0 18px 40px -18px rgba(0,0,0,.75);
-  --shadow-lg:0 30px 70px -24px rgba(0,0,0,.85);
-}
-*{margin:0;padding:0;box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
-body{font-family:var(--font);background:var(--bg);color:var(--ink);min-height:100vh;min-height:100dvh;font-size:14.5px;line-height:1.5;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;font-feature-settings:"cv11","ss01"}
-button{font:inherit;cursor:pointer;border:none;background:none;color:inherit}
-:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:8px}
-input,select,textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px;width:100%;outline:none;transition:border-color .15s, box-shadow .15s, background .15s}
-input:hover,select:hover,textarea:hover{border-color:color-mix(in srgb,var(--muted) 45%,var(--line))}
-input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3.5px var(--accent-ring)}
-select{appearance:none;-webkit-appearance:none;padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
-label{display:block;font-size:12.5px;font-weight:600;color:var(--ink2);margin:12px 0 5px}
-::selection{background:var(--accent-ring)}
-::-webkit-scrollbar{width:10px;height:10px}
-::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--muted) 30%,transparent);border-radius:10px;border:2px solid transparent;background-clip:padding-box}
-::-webkit-scrollbar-thumb:hover{background-color:color-mix(in srgb,var(--muted) 55%,transparent)}
-h1,h2,h3{letter-spacing:-.02em;font-weight:700}
-a{color:var(--accent)}
-
-/* ---------- LOGIN ---------- */
-#loginScreen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:100;padding:20px;overflow:hidden;
-  background:radial-gradient(900px 520px at 85% -10%,rgba(227,164,58,.30) 0%,transparent 60%),radial-gradient(800px 600px at -10% 110%,rgba(184,101,15,.22) 0%,transparent 60%),linear-gradient(160deg,#211b16 0%,#14110e 55%,#0c0a08 100%)}
-#loginScreen::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(ellipse at center,#000 30%,transparent 75%);-webkit-mask-image:radial-gradient(ellipse at center,#000 30%,transparent 75%);pointer-events:none}
-.login-card{position:relative;width:100%;max-width:410px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.03));border:1px solid rgba(255,236,210,.12);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:26px;padding:46px 36px 34px;text-align:center;box-shadow:0 40px 90px -30px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.08);animation:rise .55s cubic-bezier(.2,.8,.2,1)}
-@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
-@keyframes fadeIn{from{opacity:0}to{opacity:1}}
-.logo-mark{width:68px;height:68px;border-radius:19px;background:transparent url("icon-192.png") center/100% no-repeat;margin:0 auto 20px;box-shadow:0 16px 36px -10px rgba(227,164,58,.45)}
-.login-card h1{color:#fff;font-size:24px;margin-bottom:6px;letter-spacing:.06em}
-.login-card p{color:rgba(255,240,222,.6);font-size:13.5px;margin-bottom:28px;line-height:1.6}
-#gbtn{display:flex;justify-content:center;min-height:44px}
-.login-foot{margin-top:28px;padding-top:18px;border-top:1px solid rgba(255,236,210,.08);color:rgba(255,240,222,.38);font-size:11.5px;line-height:1.7}
-.login-err{margin-top:16px;color:#ffc4b8;font-size:13px;background:rgba(220,75,69,.12);border:1px solid rgba(220,75,69,.3);border-radius:12px;padding:12px;display:none}
-.login-trust{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin-top:18px;color:rgba(255,240,222,.5);font-size:11.5px;font-weight:600}
-.login-trust span{display:inline-flex;align-items:center;gap:5px}
-.login-trust svg{width:13px;height:13px;color:var(--gold)}
-
-/* ---------- APP SHELL ---------- */
-#app{display:none;min-height:100vh;min-height:100dvh;animation:fadeIn .3s ease}
-.shell{display:flex;min-height:100vh;min-height:100dvh}
-.sidebar{width:var(--sbw);background:radial-gradient(420px 260px at 0% 0%,rgba(227,164,58,.10),transparent 70%),linear-gradient(180deg,#1f1a16 0%,#15120f 100%);color:#fff;position:fixed;top:0;bottom:0;left:0;display:flex;flex-direction:column;padding:20px 14px calc(14px + var(--sab));z-index:40;border-right:1px solid rgba(255,236,210,.05)}
-.side-brand{display:flex;align-items:center;gap:11px;padding:2px 10px 22px}
-.side-brand .logo-mark{width:38px;height:38px;border-radius:11px;margin:0;background-color:transparent;background-size:100%;box-shadow:0 8px 20px -8px rgba(227,164,58,.5)}
-.side-brand b{font-size:15px;letter-spacing:.06em;font-weight:800}
-.side-brand span{display:block;font-size:10.5px;color:rgba(255,240,222,.45);font-weight:600;letter-spacing:.1em;text-transform:uppercase}
-.nav{flex:1;display:flex;flex-direction:column;gap:2px;overflow-y:auto;margin:0 -4px;padding:0 4px}
-.nav .nav-lbl{font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,240,222,.32);padding:14px 12px 6px}
-.nav .nav-lbl:first-child{padding-top:2px}
-.nav button{position:relative;display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:10px;color:rgba(255,240,222,.66);font-size:13.5px;font-weight:600;text-align:left;transition:background .15s,color .15s;width:100%}
-.nav button svg{width:18px;height:18px;flex:none;opacity:.9}
-.nav button:hover{background:rgba(255,240,222,.06);color:#fff}
-.nav button.active{background:linear-gradient(90deg,rgba(227,164,58,.20),rgba(227,164,58,.05));color:#f6c46a}
-.nav button.active::before{content:"";position:absolute;left:-4px;top:9px;bottom:9px;width:3px;border-radius:3px;background:var(--gold)}
-.nav button .kbd{margin-left:auto;font-size:10px;font-weight:700;color:rgba(255,240,222,.28);letter-spacing:.04em}
-.nav button .nbadge{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--gold);color:#1b1714;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
-.nav .sep{height:1px;background:rgba(255,255,255,.08);margin:10px 8px}
-.side-cta{margin:10px 2px 6px;padding:14px;border-radius:14px;background:linear-gradient(135deg,rgba(227,164,58,.16),rgba(227,164,58,.04));border:1px solid rgba(227,164,58,.18)}
-.side-cta b{display:block;font-size:12.5px;color:#f6d9a6}
-.side-cta span{display:block;font-size:11.5px;color:rgba(255,240,222,.55);margin:2px 0 10px}
-.side-cta button{width:100%;justify-content:center}
-.side-user{display:flex;align-items:center;gap:10px;padding:12px 8px 4px;border-top:1px solid rgba(255,236,210,.08);margin-top:8px}
-.avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#e3a43a,#b8650f);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13.5px;color:#fff;flex:none;letter-spacing:.02em;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
-.side-user .nm{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.side-user .rl{font-size:11px;color:rgba(255,240,222,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.side-user button{color:rgba(255,240,222,.5);padding:7px;border-radius:9px}
-.side-user button:hover{color:#ff8f87;background:rgba(255,255,255,.06)}
-.theme-toggle:hover{color:var(--gold)!important}.theme-toggle .ic-sun{display:none}.theme-toggle .ic-moon{display:block}:root[data-theme="dark"] .theme-toggle .ic-sun{display:block}:root[data-theme="dark"] .theme-toggle .ic-moon{display:none}
-
-.content{flex:1;min-width:0;margin-left:var(--sbw);display:flex;flex-direction:column}
-.app-header{position:sticky;top:0;z-index:35;display:flex;align-items:center;gap:12px;height:64px;padding:0 30px;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid var(--hairline)}
-.crumb{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);font-weight:600;min-width:0;white-space:nowrap}
-.crumb b{color:var(--ink);font-weight:700}
-.crumb svg{width:14px;height:14px;opacity:.6}
-.hdr-search{margin-left:auto;display:flex;align-items:center;gap:10px;width:min(360px,34vw);height:40px;padding:0 10px 0 12px;border-radius:11px;background:var(--surface);border:1px solid var(--line);color:var(--muted);font-size:13px;transition:border-color .15s,box-shadow .15s}
-.hdr-search:hover{border-color:color-mix(in srgb,var(--gold) 60%,var(--line));box-shadow:0 0 0 3px var(--accent-soft)}
-.hdr-search svg{width:16px;height:16px;flex:none}
-.hdr-search span{flex:1;text-align:left}
-kbd,.kbdk{font-family:var(--font);font-size:11px;font-weight:700;color:var(--muted);background:var(--surface2);border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;line-height:1.5}
-.hdr-btn{position:relative;width:40px;height:40px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink2);border:1px solid var(--line);background:var(--surface);transition:all .15s;flex:none}
-.hdr-btn:hover{color:var(--ink);border-color:color-mix(in srgb,var(--gold) 60%,var(--line))}
-.hdr-btn svg{width:18px;height:18px}
-.hdr-btn .dotb{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--crit);color:#fff;font-size:10.5px;font-weight:800;display:none;align-items:center;justify-content:center;border:2px solid var(--bg)}
-.hdr-btn .dotb.on{display:inline-flex}
-.sync-pill{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px;border-radius:99px;font-size:12px;font-weight:650;color:var(--goodtext);background:color-mix(in srgb,var(--good) 11%,transparent);white-space:nowrap}
-.sync-pill i{width:7px;height:7px;border-radius:50%;background:var(--good);box-shadow:0 0 0 3px color-mix(in srgb,var(--good) 22%,transparent)}
-.sync-pill.off{color:#9a6b00;background:color-mix(in srgb,var(--warn) 16%,transparent)}
-.sync-pill.off i{background:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 25%,transparent)}
-:root[data-theme="dark"] .sync-pill.off{color:var(--warn)}
-
-.main{flex:1;min-width:0;width:100%;max-width:1360px;padding:26px 30px calc(34px + var(--sab));animation:fadeIn .25s ease}
-.topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:22px;flex-wrap:wrap}
-.topbar h2{font-size:24px;letter-spacing:-.025em;line-height:1.2}
-.topbar .sub{color:var(--muted);font-size:13px;margin-top:4px}
-.top-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-
-/* ---------- COMPONENTS ---------- */
-.card{background:var(--surface);border:1px solid var(--hairline);border-radius:var(--r);box-shadow:var(--shadow);padding:20px}
-.grid{display:grid;gap:16px}
-.grid>*{min-width:0}
-.g4{grid-template-columns:repeat(4,1fr)} .g3{grid-template-columns:repeat(3,1fr)} .g2{grid-template-columns:repeat(2,1fr)}
-.tile{background:var(--surface);border:1px solid var(--hairline);border-radius:var(--r);box-shadow:var(--shadow);padding:18px 20px;position:relative;overflow:hidden;transition:transform .18s,box-shadow .18s}
-.tile:hover{transform:translateY(-2px);box-shadow:var(--shadow-md)}
-.tile::after{content:"";position:absolute;right:-30px;top:-30px;width:90px;height:90px;border-radius:50%;background:var(--accent-soft);opacity:.55;pointer-events:none}
-.tile .k{font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;display:flex;align-items:center;gap:7px}
-.tile .k .dot{width:9px;height:9px;border-radius:3px;flex:none}
-.tile .v{font-size:30px;font-weight:800;margin-top:8px;letter-spacing:-.035em;line-height:1.1}
-.tile .s{font-size:12px;color:var(--muted);margin-top:4px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 17px;border-radius:11px;font-weight:650;font-size:13.5px;transition:transform .15s,background .15s,border-color .15s,box-shadow .15s,filter .15s,color .15s;border:1px solid transparent;white-space:nowrap;line-height:1.2}
-.btn:active{transform:scale(.98)}
-.btn-p{background:var(--brand);color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 6px 16px -8px rgba(28,25,23,.6)}
-.btn-p:hover{background:var(--brand2);transform:translateY(-1px)}
-:root[data-theme="dark"] .btn-p{background:#f3ece2;color:#1b1714}
-:root[data-theme="dark"] .btn-p:hover{background:#fff}
-.btn-gold{background:linear-gradient(135deg,#efb64e,#d48a24);color:#21180c;box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 8px 20px -10px rgba(212,138,36,.75)}
-.btn-gold:hover{filter:brightness(1.05);transform:translateY(-1px)}
-.btn-o{border-color:var(--line);color:var(--ink2);background:var(--surface)}
-.btn-o:hover{border-color:color-mix(in srgb,var(--muted) 55%,var(--line));color:var(--ink);background:var(--surface2)}
-.btn-danger{background:var(--crit);color:#fff}
-.btn-danger:hover{filter:brightness(1.07);transform:translateY(-1px)}
-.btn-good{background:var(--good);color:#fff}
-.btn-good:hover{filter:brightness(1.08);transform:translateY(-1px)}
-.btn:disabled{opacity:.5;cursor:not-allowed;transform:none!important;filter:none!important}
-.btn-sm{padding:7px 12px;font-size:12.5px;border-radius:9px;min-height:36px}
-/* icon-only actions need a real touch target - approve/reject used to be 28px */
-.btn-ic{min-width:44px;min-height:44px;padding:0 10px;font-size:16px;border-radius:11px}
-.chip{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;font-size:11.5px;font-weight:700;white-space:nowrap;line-height:1.5}
-.chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
-.c-present{background:color-mix(in srgb,var(--good) 13%,transparent);color:var(--goodtext)}
-.c-working{background:color-mix(in srgb,var(--blue) 13%,transparent);color:var(--blue)}
-.c-half{background:color-mix(in srgb,var(--warn) 18%,transparent);color:#8f6200}
-.c-absent{background:color-mix(in srgb,var(--crit) 12%,transparent);color:var(--crit)}
-.c-leave{background:color-mix(in srgb,var(--violet) 13%,transparent);color:var(--violet)}
-.c-off{background:color-mix(in srgb,var(--muted) 15%,transparent);color:var(--ink2)}
-.c-late{background:color-mix(in srgb,var(--serious) 15%,transparent);color:#a84a22}
-.c-pending{background:color-mix(in srgb,var(--warn) 18%,transparent);color:#8f6200}
-.c-approved{background:color-mix(in srgb,var(--good) 13%,transparent);color:var(--goodtext)}
-.c-rejected{background:color-mix(in srgb,var(--crit) 12%,transparent);color:var(--crit)}
-:root[data-theme="dark"] .c-half,:root[data-theme="dark"] .c-pending{color:var(--warn)}:root[data-theme="dark"] .c-late{color:var(--serious)}
-.tbl-wrap{overflow-x:auto;border:1px solid var(--hairline);border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow)}
-table{width:100%;border-collapse:collapse;font-size:13.5px;min-width:640px}
-th{background:var(--surface2);color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap;position:sticky;top:0}
-td{padding:12px 14px;border-bottom:1px solid var(--hairline);vertical-align:middle;white-space:nowrap}
-tr:last-child td{border-bottom:none}
-tbody tr{transition:background .12s}
-tbody tr:hover{background:color-mix(in srgb,var(--gold) 5%,var(--surface))}
-td .who{display:flex;align-items:center;gap:10px}
-td .who .avatar{width:32px;height:32px;font-size:12px}
-td .who .em{font-size:11.5px;color:var(--muted)}
-.num{font-variant-numeric:tabular-nums}
-.empty{text-align:center;padding:44px 20px;color:var(--muted)}
-.empty .ic{font-size:34px;margin-bottom:8px}
-.seg{display:inline-flex;background:var(--surface3);border:1px solid var(--hairline);border-radius:11px;padding:3px;gap:2px}
-.seg button{padding:7px 13px;border-radius:8px;font-size:12.5px;font-weight:650;color:var(--muted);transition:all .15s}
-.seg button:hover{color:var(--ink)}
-.seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08),0 2px 8px -4px rgba(0,0,0,.15)}
-.month-in{width:auto}
-.searchbox{max-width:230px}
-
-/* ---------- PUNCH VIEW ---------- */
-.punch-wrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
-.cam-card{position:relative;overflow:hidden;padding:0;background:#0d0b09;border-color:rgba(0,0,0,.2)}
-.cam-stage{position:relative;aspect-ratio:4/3.4;display:flex;align-items:center;justify-content:center;background:radial-gradient(500px 300px at 50% 40%,#2a231c,#0d0b09)}
-#camVideo,#camCanvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-#camCanvas{display:none}
-.cam-off{color:rgba(255,240,222,.55);text-align:center;font-size:13.5px;padding:20px;line-height:1.6}
-.cam-off .ic{font-size:40px;display:block;margin-bottom:10px}
-.cam-bar{display:flex;gap:10px;padding:14px;background:rgba(14,11,9,.94);align-items:center;justify-content:center;flex-wrap:wrap;border-top:1px solid rgba(255,236,210,.06)}
-#camCanvas.unmirror{transform:none;object-fit:contain}
-.cam-off small{display:block;margin-top:8px;font-size:11.5px;opacity:.8}
-.lv-oval{position:absolute;left:50%;top:46%;width:46%;aspect-ratio:3/4;transform:translate(-50%,-50%);border:2.5px dashed rgba(255,236,210,.4);border-radius:50%;pointer-events:none;display:none}
-#camVideo[style*="block"]~.lv-oval{display:block}
-/* Circular camera view. Only the on-screen frame is round - the selfie that is
-   saved and uploaded is still the full photo, exactly as before. */
-.cam-stage{aspect-ratio:1/1.05}
-#camVideo,#camCanvas{inset:auto;left:50%;top:57%;width:min(78%,360px);height:auto;aspect-ratio:1;border-radius:50%;object-fit:cover;
-  transform:translate(-50%,-50%) scaleX(-1);box-shadow:0 0 0 4px rgba(227,164,58,.7),0 0 0 12px rgba(227,164,58,.12),0 20px 50px -10px rgba(0,0,0,.7)}
-#camCanvas.unmirror{transform:translate(-50%,-50%);object-fit:cover}
-.lv-oval{display:none!important}
-.ti img{border-radius:50%}
-.proof{display:flex;gap:6px;align-items:center}
-.proof .pf{display:inline-flex;align-items:center;gap:3px;padding:2px 7px 2px 8px;border-radius:99px;background:var(--surface3);border:1px solid var(--hairline);font-size:13px;white-space:nowrap}
-.proof .pf b{font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-right:2px}
-.proof .pf a{text-decoration:none;line-height:1}
-.cam-bar .btn-p{background:linear-gradient(135deg,#efb64e,#d48a24);color:#21180c}
-.lv-hud{position:absolute;left:10px;right:10px;top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:rgba(14,11,9,.82);color:#fff;border:1px solid rgba(255,236,210,.14);border-radius:14px;padding:11px 13px;font-size:14px;font-weight:650;backdrop-filter:blur(6px);line-height:1.35}
-.lv-hud .lv-ic{font-size:19px;flex:none}
-#camSnapBtn.is-off{opacity:.45;cursor:not-allowed}
-.lv-hud #lvText{flex:1 1 0;min-width:0}
-@media(max-width:600px){.lv-hud{font-size:12.5px;padding:8px 10px;gap:6px}.lv-hud .lv-ic{font-size:16px}}
-.lv-hud.go{border-color:rgba(240,169,28,.7)}
-.lv-hud.ok{border-color:rgba(21,150,74,.85);background:rgba(6,60,20,.85)}
-.lv-hud.bad{border-color:rgba(220,75,69,.85);background:rgba(80,10,10,.85)}
-.lv-dots{display:flex;gap:5px;margin-left:auto}
-.lv-dots i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.25)}
-.lv-dots i.now{background:var(--gold,#f5b301)}
-.lv-dots i.done{background:#22c55e}
-.lv-bar{flex-basis:100%;height:3px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
-.lv-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22c55e,#f5b301);transition:width .1s linear}
-.gps-row{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--ink2);background:var(--surface2);border:1px solid var(--hairline);border-radius:12px;padding:11px 13px;margin-top:12px;text-align:left}
-.gps-dot{width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none}
-.gps-dot.ok{background:var(--good);box-shadow:0 0 0 4px rgba(21,150,74,.15);animation:pulse 1.8s infinite}
-.gps-dot.err{background:var(--crit)}
-.gps-dot.warn{background:var(--warn);box-shadow:0 0 0 4px rgba(240,169,28,.15)}
-@keyframes pulse{0%,100%{box-shadow:0 0 0 3px rgba(21,150,74,.18)}50%{box-shadow:0 0 0 7px rgba(21,150,74,.05)}}
-.clock{font-size:46px;font-weight:800;letter-spacing:-.035em;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:4px}
-.clock small{font-size:16px;color:var(--muted);font-weight:600;letter-spacing:0}
-.punch-big{width:100%;padding:17px;border-radius:15px;font-size:16.5px;font-weight:750;margin-top:16px;display:flex;align-items:center;justify-content:center;gap:10px}
-.punch-big.btn-good{background:linear-gradient(135deg,#1aa557,#0f7f3e);box-shadow:0 12px 26px -12px rgba(21,150,74,.8)}
-.punch-big.btn-danger{background:linear-gradient(135deg,#e05252,#b92f2f);box-shadow:0 12px 26px -12px rgba(210,63,63,.8)}
-.timeline{margin-top:16px}
-.timeline .ti{display:flex;gap:12px;padding:10px 0;align-items:center;border-bottom:1px dashed var(--line)}
-.timeline .ti:last-child{border:none}
-.ti .tdot{width:11px;height:11px;border-radius:50%;flex:none;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 0%,transparent)}
-.ti .tt{font-weight:700;font-variant-numeric:tabular-nums}
-.ti .ty{font-size:12px;color:var(--muted)}
-.ti img{width:36px;height:36px;border-radius:9px;object-fit:cover;margin-left:auto;border:1px solid var(--line)}
-
-/* ---------- CHARTS ---------- */
-.chart-card h3, .card h3{font-size:15px;margin-bottom:2px;letter-spacing:-.015em}
-.chart-sub{font-size:12px;color:var(--muted);margin-bottom:14px}
-.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px}
-.legend span{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);font-weight:600}
-.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
-.bar-tip{position:fixed;pointer-events:none;background:#1b1714;color:#fff;font-size:12px;padding:8px 11px;border-radius:9px;box-shadow:var(--shadow-lg);z-index:400;display:none;white-space:pre-line;line-height:1.55;border:1px solid rgba(255,236,210,.1)}
-.donut-wrap{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
-.donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.donut-center b{font-size:28px;letter-spacing:-.03em}
-.donut-center span{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-weight:700}
-
-/* ---------- MODAL / TOAST ---------- */
-.modal-bg{position:fixed;inset:0;background:rgba(15,12,9,.5);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);z-index:80;display:none;align-items:center;justify-content:center;padding:18px}
-.modal-bg.open{display:flex;animation:fadeIn .18s ease}
-.modal{background:var(--surface);border:1px solid var(--hairline);border-radius:20px;box-shadow:var(--shadow-lg);width:100%;max-width:480px;max-height:88vh;overflow-y:auto;padding:26px;animation:rise .25s cubic-bezier(.2,.8,.2,1)}
-.modal h3{font-size:18px;margin-bottom:4px}
-.modal .msub{color:var(--muted);font-size:13px;margin-bottom:10px}
-.modal-foot{display:flex;gap:10px;justify-content:flex-end;margin-top:22px;flex-wrap:wrap}
-.btn-wa{background:#25d366;color:#06331d;border:1px solid #1eb455}
-.btn-wa:hover{background:#1fbe5b}
-.btn-wa svg{flex:none}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + var(--sab));background:#1b1714;color:#fff;padding:12px 20px;border-radius:13px;font-size:13.5px;font-weight:600;box-shadow:var(--shadow-lg);z-index:500;display:none;max-width:90vw;text-align:center;border:1px solid rgba(255,236,210,.1);animation:rise .25s ease}
-.toast.err{background:var(--crit);border-color:transparent}
-.toast.ok{background:var(--good);border-color:transparent}
-.spin{width:18px;height:18px;border:2.5px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;display:inline-block}
-.spin.dark{border-color:color-mix(in srgb,var(--ink) 15%,transparent);border-top-color:var(--gold)}
-@keyframes sp{to{transform:rotate(360deg)}}
-.loading-view{display:flex;flex-direction:column;align-items:center;gap:14px;padding:80px 20px;color:var(--muted);font-weight:600;font-size:13.5px}
-.skel{background:linear-gradient(90deg,var(--surface2),var(--line),var(--surface2));background-size:200% 100%;animation:sk 1.2s infinite;border-radius:8px}
-@keyframes sk{to{background-position:-200% 0}}
-/* ================= PAYSLIP (print / save as PDF) =================
-   A proper company document rather than a screen dump: A4, the letterhead the
-   firm actually uses, an earnings/deductions ledger and the net in words. It
-   lives off-screen and only exists on paper, so nothing here is themed - a
-   payslip is black ink on white whatever the app is set to. */
-#payslipArea{display:none}
-#payslipArea.ps-show{display:block}          /* used by the test harness only */
-#payslipArea, #payslipArea *{
-  box-sizing:border-box;
-  -webkit-print-color-adjust:exact; print-color-adjust:exact;
-}
-.ps-sheet{
-  --ink:#101722; --gold:#a8761f; --line:#d5dae2; --soft:#f5f7fa; --dim:#5b6472;
-  width:186mm; margin:0 auto; padding:0; background:#fff; color:var(--ink);
-  font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
-  font-size:9.6pt; line-height:1.45; -webkit-font-smoothing:antialiased;
-}
-.ps-sheet table{width:100%;border-collapse:collapse}
-.ps-sheet .r{text-align:right}
-.ps-sheet .c{text-align:center}
-
-/* ---- letterhead ---- */
-.ps-head{display:flex;align-items:flex-start;gap:14px;padding-bottom:9px}
-.ps-logo{width:58px;height:auto;flex:none;margin-top:2px}
-.ps-org{flex:1;min-width:0}
-.ps-name{font-size:20pt;font-weight:800;letter-spacing:2.4px;line-height:1.05;margin:0}
-.ps-tag{font-size:7.4pt;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold);font-weight:700;margin:2px 0 5px}
-.ps-meta{font-size:7.6pt;color:var(--dim);line-height:1.55}
-.ps-meta b{color:var(--ink);font-weight:600}
-.ps-rule{height:2.6px;background:var(--ink);position:relative}
-.ps-rule::after{content:"";position:absolute;left:0;right:62%;top:0;bottom:0;background:var(--gold)}
-
-/* ---- document title ---- */
-.ps-title{position:relative;text-align:center;margin:15px 0 13px;padding:0 26mm;min-height:22px}
-.ps-title .line{display:inline-block;white-space:nowrap}
-.ps-title h2{display:inline;margin:0;font-size:15.5pt;font-weight:800;letter-spacing:2.6px;text-transform:uppercase}
-.ps-title .per{display:inline;font-size:11pt;font-weight:700;color:var(--ink);margin-left:9px}
-.ps-title .per b{font-weight:800}
-.ps-badge{position:absolute;right:0;top:50%;transform:translateY(-50%);
-  font-size:6.6pt;font-weight:800;letter-spacing:.9px;text-transform:uppercase;white-space:nowrap;
-  padding:2.5px 8px;border-radius:20px;border:1.2px solid currentColor}
-.ps-badge.fin{color:#1d6b3f}
-.ps-badge.prov{color:#8a5b00}
-
-/* ---- key/value block ---- */
-.ps-kv{border:1px solid var(--line);border-radius:3px;overflow:hidden}
-.ps-kv td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:0}
-.ps-kv tr:last-child td{border-bottom:0}
-.ps-kv td:last-child{border-right:0}
-.ps-kv .k{display:block;font-size:6.9pt;letter-spacing:.9px;text-transform:uppercase;color:var(--dim);
-  padding:6px 10px 0;font-weight:600}
-.ps-kv .v{display:block;font-size:9.6pt;font-weight:600;padding:0 10px 7px}
-
-/* ---- section heading ---- */
-.ps-sec{display:flex;align-items:center;gap:8px;margin:14px 0 6px;
-  font-size:7.6pt;font-weight:800;letter-spacing:1.8px;text-transform:uppercase;color:var(--ink)}
-.ps-sec::after{content:"";flex:1;height:1px;background:var(--line)}
-
-/* ---- attendance strip ---- */
-.ps-att{border:1px solid var(--line);border-radius:3px;table-layout:fixed;width:100%}
-.ps-att th{background:var(--soft);font-size:6.6pt;letter-spacing:.4px;text-transform:uppercase;
-  color:var(--dim);font-weight:600;padding:5px 3px;border-right:1px solid var(--line);
-  border-bottom:1px solid var(--line);white-space:normal;word-break:normal;line-height:1.25;
-  vertical-align:bottom;text-align:center}
-.ps-att td{font-size:11pt;font-weight:700;padding:6px 3px;border-right:1px solid var(--line)}
-.ps-att th:first-child{border-top-left-radius:3px}
-.ps-att th:last-child,.ps-att td:last-child{border-right:0}
-.ps-att .hi{background:#fbf7ee;color:var(--gold)}
-.ps-att th.hi{border-top-right-radius:3px}
-
-/* ---- earnings / deductions ledger ---- */
-.ps-led{border:1px solid var(--line);border-radius:3px;overflow:hidden;table-layout:fixed}
-.ps-led th{background:var(--ink);color:#fff;font-size:7.4pt;letter-spacing:1.3px;text-transform:uppercase;
-  font-weight:700;padding:6px 10px;text-align:left}
-.ps-led th.r{text-align:right}
-.ps-led col.amt{width:23%}
-.ps-led td{padding:6px 10px;border-bottom:1px solid #edf0f4;vertical-align:top}
-.ps-led .mid{border-left:1px solid var(--line)}
-.ps-led .sub{display:block;font-size:7.2pt;color:var(--dim);line-height:1.3}
-.ps-led .empty{color:#aeb5c0}
-.ps-led tr.tot td{border-top:1.4px solid var(--ink);border-bottom:0;background:var(--soft);
-  font-weight:800;font-size:10pt;padding-top:7px;padding-bottom:7px}
-.ps-led tr.tot .lbl{font-size:7.4pt;letter-spacing:1.1px;text-transform:uppercase}
-
-/* ---- net payable ---- */
-.ps-net{margin-top:11px;background:var(--ink);color:#fff;border-radius:3px;
-  display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 14px}
-.ps-net .lbl{font-size:8.4pt;font-weight:700;letter-spacing:2.2px;text-transform:uppercase}
-.ps-net .amt{font-size:19pt;font-weight:800;letter-spacing:.5px;line-height:1}
-.ps-words{border:1px solid var(--line);border-top:0;border-radius:0 0 3px 3px;
-  padding:6px 14px;font-size:8.4pt;background:var(--soft)}
-.ps-words b{letter-spacing:.2px}
-
-/* ---- notes + signature ---- */
-.ps-note{margin-top:10px;font-size:7.4pt;color:var(--dim);line-height:1.55}
-.ps-note b{color:var(--ink)}
-.ps-sign{display:flex;justify-content:space-between;align-items:flex-end;margin-top:24px;gap:20px}
-.ps-sign .box{font-size:7.4pt;color:var(--dim)}
-.ps-sign .line{border-top:1px solid var(--ink);min-width:52mm;margin-bottom:4px}
-.ps-foot{margin-top:14px;padding-top:7px;border-top:1px solid var(--line);
-  display:flex;justify-content:space-between;gap:12px;font-size:6.9pt;color:var(--dim)}
-
-@media print{
-  @page{size:A4 portrait;margin:11mm 12mm}
-  html,body{background:#fff!important;margin:0!important;padding:0!important}
-  body>*{display:none!important}
-  #payslipArea{display:block!important}
-  .ps-sheet{width:auto;font-size:9.6pt}
-  .ps-sheet>*{break-inside:avoid;page-break-inside:avoid}
-}
-
-/* My Salary: breakdown table and tiles stack on a phone instead of clipping */
-.salary-tbl{min-width:0;font-size:13.5px}
-.salary-tbl td{white-space:normal;padding:9px 6px}
-.salary-tbl td:first-child{padding-left:0}
-.salary-tbl td:last-child{padding-right:0;white-space:nowrap}
-
-/* "More" sheet on the phone: the extra screens as a plain list. */
-.more-list{display:grid;gap:10px}
-.more-list .btn{justify-content:flex-start;gap:12px;min-height:52px;font-size:15px}
-.more-list .btn svg{width:20px;height:20px;flex:none}
-
-/* ================= DASHBOARD v2 ================= */
-.dh{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:20px}
-.dh-hello{display:flex;align-items:center;gap:14px;min-width:0}
-.dh-hello .avatar{width:50px;height:50px;font-size:17px;border-radius:15px}
-.dh h2{font-size:25px;letter-spacing:-.03em;line-height:1.2}
-.dh .sub{color:var(--muted);font-size:13px;margin-top:3px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.dh .sub .live{display:inline-flex;align-items:center;gap:6px;color:var(--ink2);font-weight:650;font-variant-numeric:tabular-nums}
-.dh .sub .live i{width:7px;height:7px;border-radius:50%;background:var(--good);animation:pulse 1.8s infinite}
-.hero{position:relative;overflow:hidden;border-radius:20px;padding:22px 24px;margin-bottom:16px;color:#fff;
-  background:radial-gradient(600px 260px at 100% 0%,rgba(227,164,58,.35),transparent 60%),linear-gradient(135deg,#251e18 0%,#16120f 100%);box-shadow:var(--shadow-md);border:1px solid rgba(255,236,210,.06)}
-.hero::after{content:"";position:absolute;right:-60px;bottom:-80px;width:260px;height:260px;border-radius:50%;border:40px solid rgba(227,164,58,.07)}
-.hero-grid{position:relative;z-index:1;display:grid;grid-template-columns:auto 1fr auto;gap:28px;align-items:center}
-.hero-ring{width:118px;height:118px;position:relative;flex:none}
-.hero-ring svg{width:118px;height:118px;transform:rotate(-90deg)}
-.hero-ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.hero-ring .c b{font-size:28px;letter-spacing:-.03em;line-height:1}
-.hero-ring .c span{font-size:8.5px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,240,222,.6);font-weight:700;margin-top:4px}
-.hero h3{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#f3c26f;font-weight:800;margin-bottom:6px}
-.hero p.big{font-size:19px;font-weight:700;letter-spacing:-.02em;line-height:1.35;max-width:560px}
-.hero p.small{font-size:13px;color:rgba(255,240,222,.65);margin-top:6px}
-.hero-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
-.hero-stats span{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid rgba(255,236,210,.1);font-size:12px;font-weight:650;color:rgba(255,245,235,.9)}
-.hero-stats i{width:8px;height:8px;border-radius:50%}
-.hero-act{display:flex;flex-direction:column;gap:9px;min-width:170px}
-.hero-act .btn-o{background:rgba(255,255,255,.06);border-color:rgba(255,236,210,.16);color:#fff}
-.hero-act .btn-o:hover{background:rgba(255,255,255,.12);color:#fff}
-.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
-.kpi{position:relative;background:var(--surface);border:1px solid var(--hairline);border-radius:var(--r);box-shadow:var(--shadow);padding:16px 18px 12px;overflow:hidden;transition:transform .18s,box-shadow .18s;cursor:default}
-.kpi:hover{transform:translateY(-2px);box-shadow:var(--shadow-md)}
-.kpi[onclick]{cursor:pointer}
-.kpi .kh{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.kpi .kl{font-size:12px;font-weight:650;color:var(--muted);display:flex;align-items:center;gap:8px}
-.kpi .ki{width:30px;height:30px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;flex:none}
-.kpi .ki svg{width:16px;height:16px}
-.kpi .kv{font-size:30px;font-weight:800;letter-spacing:-.04em;margin-top:10px;line-height:1;font-variant-numeric:tabular-nums}
-.kpi .kv small{font-size:14px;font-weight:650;color:var(--muted);letter-spacing:0;margin-left:3px}
-.kpi .ks{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:12px;color:var(--muted);min-height:28px}
-.kpi .spark{width:84px;height:28px;flex:none}
-.delta{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:750;padding:2px 7px;border-radius:99px;white-space:nowrap}
-.delta.up{color:var(--goodtext);background:color-mix(in srgb,var(--good) 12%,transparent)}
-.delta.down{color:var(--crit);background:color-mix(in srgb,var(--crit) 11%,transparent)}
-.delta.flat{color:var(--muted);background:color-mix(in srgb,var(--muted) 12%,transparent)}
-.dgrid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px;margin-bottom:16px}
-.dgrid>*{min-width:0}
-.s4{grid-column:span 4}.s5{grid-column:span 5}.s6{grid-column:span 6}.s7{grid-column:span 7}.s8{grid-column:span 8}.s12{grid-column:span 12}
-.ch{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
-.ch h3{display:flex;align-items:center;gap:8px}
-.ch .chart-sub{margin-bottom:0}
-.sec-h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:26px 0 12px;flex-wrap:wrap}
-.sec-h h3{font-size:16px;display:flex;align-items:center;gap:10px}
-.sec-h h3 .pill{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);padding:3px 9px;border-radius:99px}
-.mini-seg{display:inline-flex;background:var(--surface3);border-radius:9px;padding:3px;gap:2px;border:1px solid var(--hairline)}
-.mini-seg button{padding:5px 10px;border-radius:7px;font-size:12px;font-weight:650;color:var(--muted)}
-.mini-seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
-.axis text{font-size:10px;fill:var(--muted)}
-.chart-svg{width:100%;height:auto;display:block;overflow:visible}
-.chart-svg .hov{transition:opacity .15s}
-.chart-svg .hov:hover{opacity:.82}
-
-/* live team board */
-.lb-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--hairline)}
-.lb-chips{display:flex;gap:6px;flex-wrap:wrap}
-.lb-chip{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:99px;border:1px solid var(--line);font-size:12.5px;font-weight:650;color:var(--ink2);background:var(--surface);transition:all .15s}
-.lb-chip b{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:700}
-.lb-chip i{width:7px;height:7px;border-radius:50%}
-.lb-chip:hover{border-color:color-mix(in srgb,var(--muted) 50%,var(--line))}
-.lb-chip.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
-.lb-chip.on b{color:inherit;opacity:.75}
-.lb-search{margin-left:auto;position:relative;width:min(260px,100%)}
-.lb-search input{padding-left:34px;height:38px}
-.lb-search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--muted)}
-.lb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:12px;padding:16px}
-.pcard{position:relative;display:flex;gap:11px;align-items:flex-start;padding:13px;border-radius:13px;border:1px solid var(--hairline);background:var(--surface2);transition:border-color .15s,transform .15s,box-shadow .15s;cursor:pointer;text-align:left;width:100%}
-.pcard:hover{border-color:color-mix(in srgb,var(--gold) 45%,var(--line));transform:translateY(-1px);box-shadow:var(--shadow)}
-.pcard .avatar{width:38px;height:38px;font-size:13px}
-.pcard .pst{position:absolute;left:41px;top:41px;width:12px;height:12px;border-radius:50%;border:2px solid var(--surface2)}
-.pcard .pn{font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pcard .pm{font-size:11.5px;color:var(--muted);margin-top:1px}
-.pcard .pt{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:7px}
-.pcard .ptime{font-size:11.5px;color:var(--ink2);font-weight:650;font-variant-numeric:tabular-nums}
-.lb-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--hairline);font-size:12.5px;color:var(--muted);flex-wrap:wrap}
-
-/* heatmap */
-.hm-wrap{overflow-x:auto;margin:0 -4px;padding:0 4px}
-.hm{display:grid;gap:3px;min-width:560px}
-.hm .hn{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:10px;display:flex;align-items:center;color:var(--ink2)}
-.hm .hd{font-size:9.5px;color:var(--muted);text-align:center;font-weight:600}
-.hm .hc{height:18px;border-radius:4px;min-width:10px;cursor:default}
-.hm .hr{font-size:11.5px;font-weight:750;text-align:right;padding-left:8px;display:flex;align-items:center;justify-content:flex-end;font-variant-numeric:tabular-nums}
-
-/* rankings / lists */
-.rank{display:flex;flex-direction:column}
-.rank .rr{display:grid;grid-template-columns:22px 32px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line)}
-.rank .rr:last-child{border:none}
-.rank .ri{font-size:12px;font-weight:800;color:var(--muted);text-align:center}
-.rank .avatar{width:32px;height:32px;font-size:11.5px}
-.rank .rn{font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rank .rs{font-size:11.5px;color:var(--muted)}
-.rank .rv{font-size:13px;font-weight:800;font-variant-numeric:tabular-nums;text-align:right}
-.bar-row{display:grid;grid-template-columns:minmax(80px,120px) 1fr 52px;gap:12px;align-items:center;padding:7px 0}
-.bar-row .bl{font-size:12.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bar-row .bt{height:10px;border-radius:6px;background:var(--surface3);overflow:hidden;display:flex}
-.bar-row .bt i{display:block;height:100%}
-.bar-row .bv{font-size:12.5px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
-.insights{display:grid;gap:10px}
-.ins{display:flex;gap:12px;align-items:flex-start;padding:12px 13px;border-radius:12px;background:var(--surface2);border:1px solid var(--hairline)}
-.ins .ii{width:32px;height:32px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;flex:none;font-size:15px}
-.ins b{font-size:13px;display:block;line-height:1.35}
-.ins span{font-size:12px;color:var(--muted);display:block;margin-top:2px;line-height:1.45}
-.ins.good .ii{background:color-mix(in srgb,var(--good) 14%,transparent)}
-.ins.warn .ii{background:color-mix(in srgb,var(--warn) 18%,transparent)}
-.ins.bad .ii{background:color-mix(in srgb,var(--crit) 13%,transparent)}
-.ins.info .ii{background:color-mix(in srgb,var(--blue) 13%,transparent)}
-.btn>svg{width:16px;height:16px;flex:none}
-.mcal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
-.mcal .mh{text-align:center;font-size:11px;font-weight:700;color:var(--muted);padding:2px 0}
-.mcal .mc{aspect-ratio:1;max-height:58px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:color-mix(in srgb,var(--c) 13%,var(--surface));border:1.5px solid color-mix(in srgb,var(--c) 35%,transparent);font-size:12.5px;font-weight:700}
-.mcal .mc i{width:7px;height:7px;border-radius:50%;background:var(--c)}
-.mcal .mc.now{border-color:var(--gold);box-shadow:0 0 0 2px var(--accent-soft)}
-.qa{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.qa button{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;border:1px solid var(--hairline);background:var(--surface2);font-size:13px;font-weight:650;text-align:left;transition:all .15s}
-.qa button:hover{border-color:color-mix(in srgb,var(--gold) 50%,var(--line));background:var(--accent-soft)}
-.qa button svg{width:18px;height:18px;color:var(--accent);flex:none}
-.skel-row{height:14px;margin:10px 0}
-.dd{position:relative;display:inline-block}
-.dd-menu{position:absolute;right:0;top:calc(100% + 6px);min-width:250px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-lg);padding:6px;z-index:60;display:none;animation:rise .18s ease}
-.dd.open .dd-menu{display:block}
-.dd-menu button{display:flex;align-items:flex-start;gap:10px;width:100%;padding:10px;border-radius:9px;text-align:left;font-size:13px;font-weight:650}
-.dd-menu button:hover{background:var(--surface3)}
-.dd-menu button small{display:block;font-size:11.5px;color:var(--muted);font-weight:500;margin-top:1px}
-.dd-menu button svg{width:17px;height:17px;flex:none;margin-top:1px;color:var(--accent)}
-
-/* ================= COMMAND PALETTE ================= */
-.cp-bg{position:fixed;inset:0;z-index:300;background:rgba(15,12,9,.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:none;align-items:flex-start;justify-content:center;padding:12vh 16px 16px}
-.cp-bg.open{display:flex;animation:fadeIn .15s ease}
-.cp{width:100%;max-width:620px;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-lg);overflow:hidden;animation:rise .2s cubic-bezier(.2,.8,.2,1)}
-.cp-in{display:flex;align-items:center;gap:10px;padding:4px 16px;border-bottom:1px solid var(--hairline)}
-.cp-in svg{width:18px;height:18px;color:var(--muted);flex:none}
-.cp-in input{border:none;box-shadow:none!important;background:transparent;padding:14px 0;font-size:15.5px}
-.cp-list{max-height:min(420px,56vh);overflow-y:auto;padding:6px}
-.cp-g{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:10px 10px 5px}
-.cp-it{display:flex;align-items:center;gap:11px;width:100%;padding:9px 10px;border-radius:10px;text-align:left;font-size:13.5px;font-weight:600;color:var(--ink)}
-.cp-it .ci{width:30px;height:30px;border-radius:9px;background:var(--surface3);display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--ink2)}
-.cp-it .ci svg{width:16px;height:16px}
-.cp-it .ci.av{background:linear-gradient(135deg,#e3a43a,#b8650f);color:#fff;font-size:11px;font-weight:800;border-radius:50%}
-.cp-it small{display:block;font-size:11.5px;color:var(--muted);font-weight:500}
-.cp-it .cr{margin-left:auto;display:flex;gap:4px;align-items:center}
-.cp-it.sel{background:var(--accent-soft)}
-.cp-it.sel .ci{background:var(--surface);color:var(--accent)}
-.cp-foot{display:flex;gap:14px;align-items:center;padding:10px 16px;border-top:1px solid var(--hairline);font-size:11.5px;color:var(--muted);background:var(--surface2);flex-wrap:wrap}
-.cp-foot span{display:inline-flex;align-items:center;gap:5px}
-.cp-empty{padding:30px;text-align:center;color:var(--muted);font-size:13px}
-
-/* ================= NOTIFICATION CENTER ================= */
-.np-bg{position:fixed;inset:0;z-index:290;display:none}
-.np-bg.open{display:block}
-.np{position:fixed;top:72px;right:24px;width:min(400px,calc(100vw - 24px));max-height:calc(100vh - 96px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-lg);overflow:hidden;animation:rise .2s cubic-bezier(.2,.8,.2,1)}
-.np-h{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 12px;border-bottom:1px solid var(--hairline)}
-.np-h h3{font-size:15.5px}
-.np-list{overflow-y:auto;padding:6px}
-.np-it{display:flex;gap:12px;align-items:flex-start;padding:11px 12px;border-radius:12px;width:100%;text-align:left}
-.np-it:hover{background:var(--surface2)}
-.np-it .ni{width:34px;height:34px;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;flex:none;font-size:15px}
-.np-it b{display:block;font-size:13px;line-height:1.35}
-.np-it span{display:block;font-size:12px;color:var(--muted);margin-top:2px;line-height:1.45}
-.np-it span.chip{display:inline-flex;margin-top:0}
-.np-it .nt{margin-left:auto;font-size:11px;color:var(--muted);white-space:nowrap;padding-left:6px}
-.np-empty{padding:40px 20px;text-align:center;color:var(--muted);font-size:13px}
-.np-empty .ic{font-size:30px;margin-bottom:6px}
-
-/* ---------- MOBILE ---------- */
-.bottom-nav{display:none}
-.mob-head{display:none}
-@media (max-width: 1180px){
-  .hero-grid{grid-template-columns:auto 1fr}
-  .hero-act{grid-column:1 / -1;flex-direction:row;flex-wrap:wrap}
-  .s5,.s7,.s8{grid-column:span 6}
-}
-@media (max-width: 960px){
-  .sidebar,.app-header{display:none}
-  .content{margin-left:0}
-  .mob-head{display:flex;align-items:center;gap:6px;padding:calc(10px + var(--sat)) 10px 10px 14px;background:linear-gradient(180deg,#221c17,#1a1612);color:#fff;position:sticky;top:0;z-index:38;box-shadow:0 6px 18px -12px rgba(0,0,0,.6)}
-  .mob-head .avatar{width:36px;height:36px;font-size:13px}
-  .mob-head .mh-who{flex:1;min-width:0;margin-left:4px}
-  .mob-head .nm{font-size:13.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .mob-head .rl{font-size:11px;color:rgba(255,240,222,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .mob-head button{position:relative;color:rgba(255,240,222,.78);min-width:42px;min-height:42px;display:inline-flex;align-items:center;justify-content:center;border-radius:11px}
-  .mob-head button:active{background:rgba(255,255,255,.1)}
-  .mob-head .dotb{position:absolute;top:4px;right:4px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--crit);color:#fff;font-size:9.5px;font-weight:800;display:none;align-items:center;justify-content:center}
-  .mob-head .dotb.on{display:inline-flex}
-  .main{padding:16px 14px calc(92px + var(--sab))}
-  .g4{grid-template-columns:repeat(2,1fr)} .g3{grid-template-columns:repeat(2,1fr)}
-  .kpis{grid-template-columns:repeat(2,1fr);gap:12px}
-  .dgrid{grid-template-columns:1fr;gap:12px}
-  .s4,.s5,.s6,.s7,.s8,.s12{grid-column:auto}
-  .punch-wrap{grid-template-columns:1fr}
-  .topbar h2{font-size:20px}
-  .np{top:calc(64px + var(--sat));right:12px}
-  .bottom-nav{display:flex;position:fixed;left:10px;right:10px;bottom:calc(10px + var(--sab));background:rgba(27,23,20,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:7px 6px;z-index:40;justify-content:space-around;border:1px solid rgba(255,236,210,.08);border-radius:20px;box-shadow:0 16px 40px -14px rgba(0,0,0,.7)}
-  .bottom-nav button{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;color:rgba(255,240,222,.55);font-size:10px;font-weight:650;padding:6px 6px;border-radius:13px;flex:1;max-width:88px;transition:color .15s,background .15s}
-  .bottom-nav button svg{width:21px;height:21px}
-  .bottom-nav button.active{color:#f6c46a;background:rgba(227,164,58,.13)}
-  .toast{bottom:calc(96px + var(--sab))}
-}
-@media (max-width: 640px){
-  .hero{padding:18px}
-  .hero-grid{grid-template-columns:1fr;gap:16px;justify-items:start}
-  .hero-ring{width:96px;height:96px}.hero-ring svg{width:96px;height:96px}.hero-ring .c b{font-size:23px}
-  .hero p.big{font-size:16.5px}
-  .hero-act .btn{flex:1}
-  .dh h2{font-size:21px}
-  .dh .top-actions{width:100%}
-  .dh .top-actions .month-in{flex:1}
-  .dh .top-actions>.btn-gold{display:none}
-  .dh-hello .avatar{display:none}
-  .lb-grid{grid-template-columns:1fr;padding:12px}
-  .lb-search{margin-left:0;width:100%}
-  .qa{grid-template-columns:1fr 1fr}
-  .cp-bg{padding-top:8vh}
-}
-@media (max-width: 520px){ .g4,.g3,.g2{grid-template-columns:1fr 1fr} .tile .v{font-size:24px} .kpi .kv{font-size:25px} .kpi .spark{width:60px} }
-/* after the generic phone grid rules on purpose, so these win */
-@media (max-width: 700px){ .grid.salary-grid{grid-template-columns:1fr} .grid.salary-tiles{grid-template-columns:1fr} }
-.pay-fields{gap:10px}
-.pay-fields label{margin:6px 0 4px;font-size:12px}
-.pay-fields input{padding:8px 10px}
-@media (max-width: 560px){ .grid.pay-fields{grid-template-columns:1fr 1fr} }
-@media (prefers-reduced-motion: reduce){ *{animation:none!important;transition:none!important} }
-
-
-/* ---------- IN-APP UPDATE BANNER ---------- */
-#updBar{display:none;position:fixed;left:12px;right:12px;bottom:calc(14px + var(--sab));z-index:250;max-width:460px;margin:0 auto;
-  background:linear-gradient(135deg,#2a2119,#1a1511);color:#fff;border:1px solid rgba(227,164,58,.35);border-radius:18px;padding:14px;box-shadow:0 18px 44px -14px rgba(0,0,0,.7);
-  align-items:center;gap:12px;animation:rise .4s ease}
-#updBar.on{display:flex}
-#updBar .ui{width:44px;height:44px;flex:none;border-radius:12px;background:url("icon-192.png") center/100% no-repeat}
-#updBar .ut{flex:1;min-width:0;line-height:1.3}
-#updBar .ut b{display:block;font-size:14.5px}
-#updBar .ut span{display:block;font-size:12.5px;color:rgba(255,240,222,.75)}
-#updBar .ub{background:linear-gradient(135deg,#efb64e,#d48a24);color:#21180c;font-weight:800;font-size:14px;padding:10px 16px;border-radius:12px;flex:none}
-#updBar .ux{color:rgba(255,240,222,.75);font-size:20px;line-height:1;padding:6px;flex:none}
-@media (max-width: 960px){ #updBar{bottom:calc(92px + var(--sab))} }
-#updHelp{display:none;position:fixed;inset:0;z-index:260;background:rgba(15,12,9,.55);align-items:flex-end;justify-content:center;padding:16px 16px calc(16px + var(--sab))}
-#updHelp.on{display:flex}
-#updHelp .uh-card{width:100%;max-width:440px;background:var(--surface);color:var(--ink);border-radius:20px;padding:20px;box-shadow:var(--shadow-lg);animation:rise .3s ease}
-#updHelp .uh-card>b{font-size:17px;display:block;margin-bottom:6px}
-#updHelp p{font-size:13.5px;color:var(--ink2);margin-bottom:10px}
-#updHelp ol{font-size:13.5px;padding-left:20px;margin:0 0 10px;display:grid;gap:6px}
-#updHelp .uh-note{font-size:12.5px;color:var(--muted)}
-#updHelp .uh-go{width:100%;background:linear-gradient(135deg,#efb64e,#d48a24);color:#21180c;font-weight:800;padding:13px;border-radius:12px;margin-top:4px}
-#updHelp .uh-x{width:100%;color:var(--ink2);padding:11px;margin-top:4px;font-weight:600}
-/* ---------- FIRST-RUN INTRO ---------- */
-#introScreen{display:none;position:fixed;inset:0;z-index:300;overflow-y:auto;-webkit-overflow-scrolling:touch;color:#fff;
-  background:radial-gradient(700px 420px at 100% 0%,rgba(227,164,58,.35),transparent 60%),radial-gradient(600px 500px at 0% 100%,rgba(184,101,15,.25),transparent 60%),linear-gradient(160deg,#241d17 0%,#120f0c 100%);padding:calc(28px + var(--sat)) 16px calc(24px + var(--sab))}
-html.show-intro #introScreen{display:block}
-html.show-intro body{overflow:hidden}
-#introScreen.leaving{animation:introOut .35s ease forwards}
-@keyframes introOut{to{opacity:0;transform:translateY(-12px)}}
-.intro-wrap{max-width:480px;margin:0 auto;display:flex;flex-direction:column;min-height:100%;animation:rise .5s ease}
-.intro-logo{width:92px;height:92px;margin:6px auto 16px;border-radius:24px;background:url("icon-192.png") center/100% no-repeat;box-shadow:0 18px 44px -12px rgba(227,164,58,.5)}
-.intro-wrap h1{text-align:center;font-size:30px;letter-spacing:.16em;font-weight:800}
-.intro-tag{text-align:center;color:rgba(255,240,222,.75);font-size:14.5px;margin:6px 0 24px}
-.intro-sec{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#f3c26f;margin:0 4px 10px}
-.intro-feats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:22px}
-.intro-feat{background:rgba(255,255,255,.05);border:1px solid rgba(255,236,210,.1);border-radius:16px;padding:14px 12px;backdrop-filter:blur(8px)}
-.intro-feat svg{width:24px;height:24px;display:block;margin-bottom:8px;color:#f3c26f}
-.intro-feat b{display:block;font-size:14px;margin-bottom:3px}
-.intro-feat span{display:block;font-size:12.5px;line-height:1.45;color:rgba(255,240,222,.68)}
-.intro-dev{background:rgba(227,164,58,.08);border:1px solid rgba(227,164,58,.22);border-radius:16px;padding:16px;display:flex;align-items:center;gap:14px;margin-bottom:22px}
-.intro-dev .av{width:52px;height:52px;flex:none;border-radius:50%;background:linear-gradient(135deg,#efb64e,#b8650f);color:#fff;font-weight:800;font-size:19px;display:flex;align-items:center;justify-content:center}
-.intro-dev small{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,240,222,.6)}
-.intro-dev b{display:block;font-size:17px;margin:1px 0 2px}
-.intro-dev span{display:block;font-size:12.5px;color:rgba(255,240,222,.72)}
-.intro-go{margin-top:auto;width:100%;background:linear-gradient(135deg,#efb64e,#d48a24);color:#21180c;font-weight:800;font-size:16px;padding:15px;border-radius:14px;box-shadow:0 14px 30px -12px rgba(212,138,36,.7)}
-.intro-go:active{transform:scale(.98)}
-.intro-ver{text-align:center;font-size:11.5px;color:rgba(255,240,222,.5);margin-top:12px}
-.login-about{margin-top:8px;color:rgba(255,240,222,.6);font-size:12px;text-decoration:underline;text-underline-offset:3px}
-@media (max-width:360px){ .intro-feats{grid-template-columns:1fr} }
-</style>
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 
@@ -921,6 +242,8 @@ function ocShowIntro(){ var el=document.getElementById('introScreen'); el.scroll
 <div class="bar-tip" id="barTip"></div>
 <div id="payslipArea"></div>
 
+<script src="js/geo.js"></script>
+<script src="js/charts.js"></script>
 <script>
 /* ╔══════════════════════════════════════════════════════╗
    ║  CONFIG — FILL IN THESE 2 VALUES (see guide)      ║
@@ -1444,6 +767,10 @@ function go(v){
   /* a background refresh asking to redraw the punch screen while the camera is on
      (or a selfie is waiting) only updates the punch list — the camera keeps running */
   if(v==='punch' && S.view==='punch' && typeof ocPunchBusy==='function' && ocPunchBusy()){ refreshPunchSide(); return; }
+  /* …and a background refresh must not throw away a GPS search in progress
+     (indoors during a power cut the first satellite fix can take a minute).
+     Only a change of punch type (In -> Out) redraws the whole screen. */
+  if(v==='punch' && S.view==='punch' && typeof gpsTracker!=='undefined' && gpsTracker && cam.renderedType === ((S.today||{}).punchedIn ? 'Punch Out' : 'Punch In')){ refreshPunchSide(); return; }
   S.view=v;
   document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('active',b.dataset.v===v));
   /* a screen that lives behind "More" still lights the More button up */
@@ -1593,30 +920,6 @@ let DB_LAST = null;          /* last getDashboard answer, for the board / export
 let DB_STATS = null;         /* last analytics, for the exports */
 
 function dbPct(n, d){ return d > 0 ? Math.round(n / d * 1000) / 10 : 0; }
-function dbDelta(cur, prev, goodUp, unit){
-  if(prev == null || !isFinite(prev)) return '';
-  const diff = Math.round((cur - prev) * 10) / 10;
-  if(!diff) return '<span class="delta flat">± 0'+(unit||'')+'</span>';
-  const good = goodUp ? diff > 0 : diff < 0;
-  return `<span class="delta ${good?'up':'down'}">${diff>0?'▲':'▼'} ${Math.abs(diff)}${unit||''}</span>`;
-}
-function dbSpark(vals, color){
-  if(!vals || vals.length < 2) return '';
-  const W=84, H=28, mx=Math.max(1,...vals), mn=Math.min(...vals), rng=Math.max(1,mx-mn);
-  const pts = vals.map((v,i)=>[i*(W-2)/(vals.length-1)+1, H-3-((v-mn)/rng)*(H-8)]);
-  const d = pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
-  const id = 'sg'+Math.random().toString(36).slice(2,8);
-  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
-    <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".28"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
-    <path d="${d} L${W-1} ${H} L1 ${H} Z" fill="url(#${id})"/><path d="${d}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-    <circle cx="${pts[pts.length-1][0]}" cy="${pts[pts.length-1][1]}" r="2.4" fill="${color}"/></svg>`;
-}
-function dbKpi(label, value, unit, sub, color, icon, spark, delta, onclick){
-  return `<div class="kpi"${onclick?` onclick="${onclick}" role="button" tabindex="0"`:''}>
-    <div class="kh"><span class="kl">${esc(label)}</span><span class="ki" style="background:color-mix(in srgb,${color} 14%,transparent);color:${color}">${icon}</span></div>
-    <div class="kv">${esc(value)}${unit?`<small>${esc(unit)}</small>`:''}</div>
-    <div class="ks"><span>${delta||''} ${sub?esc(sub):''}</span>${spark||''}</div></div>`;
-}
 function dbRing(pct, color){
   const R=50, C=2*Math.PI*R, len=Math.max(0,Math.min(100,pct))/100*C;
   return `<svg viewBox="0 0 118 118" aria-hidden="true"><circle cx="59" cy="59" r="${R}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="11"/>
@@ -1675,30 +978,38 @@ async function renderDashboard(){
     const prev = tr.length > 1 ? tr[tr.length-2] : null;
     const prevExp = prev ? prev.present+prev.halfDay+prev.absent+prev.leave : 0;
     html += `<div class="hero"><div class="hero-grid">
-      <div class="hero-ring">${dbRing(rate,'#f3c26f')}<div class="c"><b>${Math.round(rate)}%</b><span>Attendance</span></div></div>
+      <div class="hero-ring">${dbRing(rate,'#7dd3fc')}<div class="c"><b>${Math.round(rate)}%</b><span>Attendance</span></div></div>
       <div><h3>Today · ${esc(fmtDW(d.today))}</h3>
         <p class="big">${atWork} of ${expected} people are at work today${t.absent?`, ${t.absent} absent`:''}.</p>
-        <p class="small">${t.late} came late · ${t.onLeave} on leave · ${t.weekOff} week off / holiday${d.pendingLeaves?` · <b style="color:#f3c26f">${d.pendingLeaves} leave request${d.pendingLeaves>1?'s':''} waiting for you</b>`:''}</p>
+        <p class="small">${t.late} came late · ${t.onLeave} on leave · ${t.weekOff} week off / holiday${d.pendingLeaves?` · <b style="color:#7dd3fc">${d.pendingLeaves} leave request${d.pendingLeaves>1?'s':''} waiting for you</b>`:''}</p>
         <div class="hero-stats"><span><i style="background:#3ccf7a"></i>${inNow} in office now</span><span><i style="background:#6aa3ff"></i>${done} punched out</span><span><i style="background:#ff9a6b"></i>${t.late} late</span><span><i style="background:#ff6b6b"></i>${t.absent} absent</span></div></div>
       <div class="hero-act">
         <button class="btn btn-gold" onclick="document.getElementById('dbBoard').scrollIntoView({behavior:'smooth',block:'start'})">${DI.users} Live team board</button>
         <button class="btn btn-o" onclick="go('leave')">${DI.leaf} Review leave${d.pendingLeaves?` (${d.pendingLeaves})`:''}</button>
         <button class="btn btn-o" onclick="go('reports')">${IC.rep.replace('<svg','<svg width="16" height="16"')} Full reports</button>
       </div></div></div>`;
+    const trL = tr.map(x=>fmtDW(x.date));
+    const yday = prev ? `Previous day: ${prev.present+prev.halfDay} of ${prevExp}` : '';
     html += `<div class="kpis">
-      ${dbKpi('Present today', atWork, '/'+expected, rate+'% attendance', 'var(--good)', DI.check, dbSpark(tr.map(x=>x.present+x.halfDay),'var(--good)'), prev?dbDelta(atWork, prev.present+prev.halfDay, true):'', "repFilter.status='';go('reports')")}
-      ${dbKpi('Absent', t.absent, '', 'vs previous day', 'var(--crit)', DI.x, dbSpark(tr.map(x=>x.absent),'var(--crit)'), prev?dbDelta(t.absent, prev.absent, false):'')}
-      ${dbKpi('Late arrivals', t.late, '', atWork?dbPct(t.late,atWork)+'% of those in':'', 'var(--serious)', DI.clock, '', '')}
-      ${dbKpi('On leave / off', t.onLeave+t.weekOff, '', (d.pendingLeaves||0)+' leave pending', 'var(--violet)', DI.leaf, dbSpark(tr.map(x=>x.leave),'var(--violet)'), '', "go('leave')")}
+      ${dbKpi('Present today', atWork, '/'+expected, rate+'% attendance', 'var(--accent)', DI.check, dbSpark(tr.map(x=>x.present+x.halfDay),'#93c5fd',trL), prev?dbDelta(atWork, prev.present+prev.halfDay, true, '', 'Compared with the previous day'):'', "repFilter.status='';go('reports')", {pct:rate, ring:true, live:true, featured:true, prev:yday, hint:'People at work today out of those expected (week offs excluded). Refreshes by itself.'})}
+      ${dbKpi('Absent', t.absent, '', expected?dbPct(t.absent,expected)+'% of expected':'', 'var(--crit)', DI.x, dbSpark(tr.map(x=>x.absent),'var(--crit)',trL), prev?dbDelta(t.absent, prev.absent, false, '', 'Compared with the previous day'):'', "repFilter.status='Absent';go('reports')", {live:true, prev: prev?'Previous day: '+prev.absent:''})}
+      ${dbKpi('Late arrivals', t.late, '', atWork?dbPct(t.late,atWork)+'% of those in':'', 'var(--serious)', DI.clock, '', '', "repFilter.status='';go('reports')", {live:true, pct: atWork?dbPct(t.late,atWork):0, hint:'Punched in after their own shift start'})}
+      ${dbKpi('On leave / off', t.onLeave+t.weekOff, '', (d.pendingLeaves||0)+' leave pending', 'var(--violet)', DI.leaf, dbSpark(tr.map(x=>x.leave),'var(--violet)',trL), prev?dbDelta(t.onLeave, prev.leave, false, '', 'Leave compared with the previous day'):'', "go('leave')", {prev: prev?'Previous day on leave: '+prev.leave:''})}
     </div>
     <div class="dgrid">
       <div class="card chart-card s4"><div class="ch"><div><h3>Today at a glance</h3><div class="chart-sub">${fmtDW(d.today)} · ${t.total} employees</div></div></div>
         <div class="donut-wrap">${donutChart([
           {n:'Present',v:t.present,c:'var(--good)'},{n:'Half Day',v:t.halfDay,c:'var(--warn)'},
           {n:'On Leave',v:t.onLeave,c:'var(--violet)'},{n:'Absent',v:t.absent,c:'var(--crit)'},
-          {n:'Week Off / Holiday',v:t.weekOff,c:'var(--muted)'}], t.total, 'Employees')}</div></div>
-      <div class="card chart-card s8"><div class="ch"><div><h3>Attendance trend</h3><div class="chart-sub" id="dbTrendSub">Daily headcount and attendance rate</div></div></div>
-        <div id="dbTrend"><div class="skel skel-row" style="height:150px"></div></div></div>
+          {n:'Week Off / Holiday',v:t.weekOff,c:'var(--muted)'}], t.total, 'Employees')}</div>
+        ${(()=>{ const ins = rows.map(r=>dbMin(r.punchIn)).filter(m=>m!=null);
+          const hm = m => m==null ? '—' : fmtT(String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));
+          return `<div class="td-stats"><div><span>In office now</span><b>${inNow}</b></div><div><span>Punched out</span><b>${done}</b></div>
+            <div><span>Avg punch-in</span><b>${ins.length?hm(Math.round(ins.reduce((a,b)=>a+b,0)/ins.length)):'—'}</b></div>
+            <div><span>First in</span><b>${ins.length?hm(Math.min(...ins)):'—'}</b></div></div>`; })()}</div>
+      <div class="card chart-card tr-card s8"><div class="ch"><div><h3>Attendance trend</h3><div class="chart-sub" id="dbTrendSub">Daily headcount and attendance rate</div></div></div>
+        <div id="dbTrTools"></div>
+        <div id="dbTrend"><div class="skel skel-row" style="height:230px"></div></div></div>
     </div>
     <div class="card" style="padding:0;margin-bottom:16px;scroll-margin-top:80px" id="dbBoard"></div>`;
   } else {
@@ -1707,18 +1018,18 @@ async function renderDashboard(){
     const avgH = (my.present+my.halfDay) ? Math.round(my.totalHours/(my.present+my.halfDay)*10)/10 : 0;
     const tsLine = ts ? (ts.punchIn ? (ts.punchOut ? `You worked ${esc(ts.hoursText||'')} today — punched out at ${fmtT(ts.punchOut)}.` : `You're in — punched in at ${fmtT(ts.punchIn)}${ts.late?' (late)':''}.`) : `Today: ${esc(ts.status)}.`) : 'You have not punched in yet today.';
     html += `<div class="hero"><div class="hero-grid">
-      <div class="hero-ring">${dbRing(rate,'#f3c26f')}<div class="c"><b>${Math.round(rate)}%</b><span>This month</span></div></div>
+      <div class="hero-ring">${dbRing(rate,'#7dd3fc')}<div class="c"><b>${Math.round(rate)}%</b><span>This month</span></div></div>
       <div><h3>${esc(MONTH_NAME(S.month))}</h3><p class="big">${tsLine}</p>
         <p class="small">${my.present} present · ${my.halfDay} half day · ${my.absent} absent · ${my.late} late this month</p>
-        <div class="hero-stats"><span><i style="background:#6aa3ff"></i>${hrsFmt(my.totalHours)} worked</span><span><i style="background:#3ccf7a"></i>${avgH} h average day</span>${d.myPendingLeaves?`<span><i style="background:#f3c26f"></i>${d.myPendingLeaves} leave pending</span>`:''}</div></div>
+        <div class="hero-stats"><span><i style="background:#6aa3ff"></i>${hrsFmt(my.totalHours)} worked</span><span><i style="background:#3ccf7a"></i>${avgH} h average day</span>${d.myPendingLeaves?`<span><i style="background:#7dd3fc"></i>${d.myPendingLeaves} leave pending</span>`:''}</div></div>
       <div class="hero-act"><button class="btn btn-gold" onclick="go('punch')">${DI.clock} ${S.today&&S.today.punchedIn?'Punch out':'Punch in'}</button>
         <button class="btn btn-o" onclick="go('leave');setTimeout(function(){ if(S.view==='leave') leaveModal(); },700)">${DI.leaf} Apply leave</button></div>
     </div></div>
     <div class="kpis">
-      ${dbKpi('Present', my.present, 'days', MONTH_NAME(S.month), 'var(--good)', DI.check, dbSpark(my.trend.map(x=>x.hours||0),'var(--good)'), '')}
-      ${dbKpi('Late', my.late, 'days', my.halfDay+' half days', 'var(--serious)', DI.clock, '', '')}
+      ${dbKpi('Present', my.present, 'days', rate+'% attendance', 'var(--accent)', DI.check, dbSpark(my.trend.map(x=>x.hours||0),'#93c5fd',my.trend.map(x=>fmtDW(x.date)),v=>hrsFmt(v)), '', '', {pct:rate, ring:true, featured:true, hint:MONTH_NAME(S.month)})}
+      ${dbKpi('Late', my.late, 'days', my.halfDay+' half days', 'var(--serious)', DI.clock, '', '', '', {pct:(my.present+my.halfDay)?dbPct(my.late,my.present+my.halfDay):0, hint:'Share of the days you worked that started late'})}
       ${dbKpi('Absent', my.absent, 'days', (d.myPendingLeaves||0)+' leave pending', 'var(--crit)', DI.x, '', '', "go('leave')")}
-      ${dbKpi('Hours worked', hrsFmt(my.totalHours), '', avgH+' h per day', 'var(--blue)', DI.hours, '', '')}
+      ${dbKpi('Hours worked', hrsFmt(my.totalHours), '', avgH+' h per day', 'var(--blue)', DI.hours, '', '', '', {pct:Math.min(100, avgH/DB_FULLDAY*100), hint:'Average day compared with a '+DB_FULLDAY+' h full day'})}
     </div>
     <div class="dgrid">
       <div class="card chart-card s5"><div class="ch"><div><h3>Today's status</h3><div class="chart-sub">${fmtDW(d.today)}</div></div></div>
@@ -1737,13 +1048,24 @@ async function renderDashboard(){
     <div class="mini-seg"><button class="${dbAna.span==='30'?'on':''}" onclick="dbAna.span='30';dbAnalytics()">Last 30 days</button><button class="${dbAna.span==='month'?'on':''}" onclick="dbAna.span='month';dbAnalytics()">${esc(MONTH_NAME(S.month))}</button></div></div>
     <div id="dbAna"><div class="dgrid"><div class="card s8"><div class="skel skel-row" style="height:180px"></div></div><div class="card s4"><div class="skel skel-row"></div><div class="skel skel-row"></div><div class="skel skel-row"></div></div></div></div>`;
   $('#main').innerHTML = html;
+  dbCountUp($('#main'));
   dbTickClock();
-  if(isHR && d.team) dbDrawBoard();
+  if(isHR && d.team){ dbDrawBoard(); dbTrendLoad(); }
   dbAnalytics();
 }
 function hrsFmt(h){ h = Number(h)||0; const H = Math.floor(h), M = Math.round((h-H)*60); return H+'h'+(M?' '+String(M).padStart(2,'0')+'m':''); }
 function dbTickClock(){ const el=document.getElementById('dbClock'); if(el) el.textContent=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
 setInterval(dbTickClock, 1000);
+/* Live dashboard: re-ask the server every 60 s while the dashboard is open and
+   the tab is visible. The read cache redraws the screen only if anything
+   actually changed, so a quiet minute costs one small request and no flicker. */
+setInterval(function(){
+  try{
+    if(!S || !S.profile || S.view!=='dashboard' || document.hidden || !navigator.onLine) return;
+    if(document.querySelector('.modal-bg.open, .dd.open, .cp-bg.open')) return;
+    api('getDashboard', {month:S.month}).catch(function(){});
+  }catch(e){}
+}, 60000);
 function dbToggleMenu(ev){ ev.stopPropagation(); const dd=ev.currentTarget.closest('.dd'); const open=!dd.classList.contains('open'); dbCloseMenus(); if(open) dd.classList.add('open'); }
 function dbCloseMenus(){ document.querySelectorAll('.dd.open').forEach(x=>x.classList.remove('open')); }
 document.addEventListener('click', function(e){ if(!e.target.closest || !e.target.closest('.dd')) dbCloseMenus(); });
@@ -1837,19 +1159,30 @@ async function dbAnalytics(){
   if(!document.getElementById('dbAna')) return;   /* the person moved to another screen meanwhile */
   const dates = dbDates(R.from, R.to);
   const st = dbStats(rows, dates);
+  /* The same number of days immediately before, for the trend chips. Months
+     already fetched come from the cache, so this is usually free. */
+  R.days = dates.length;
+  let pv = null;
+  try{
+    const pt = new Date(R.from+'T00:00:00'); pt.setDate(pt.getDate()-1);
+    const pf = new Date(pt); pf.setDate(pf.getDate()-(dates.length-1));
+    const iso = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    const prows = await repFetchRange(iso(pf), iso(pt));
+    if(prows.length) pv = dbStats(prows, dbDates(iso(pf), iso(pt)));
+  }catch(e){ pv = null; }
+  if(!document.getElementById('dbAna')) return;
   DB_STATS = {range:R, stats:st, isHR};
-  const trendEl = document.getElementById('dbTrend');
-  if(trendEl){ trendEl.innerHTML = dbTrendChart(st.daily); const s=document.getElementById('dbTrendSub'); if(s) s.textContent = R.label+' · bars = people, line = attendance rate'; }
   if(!rows.length){ box.innerHTML = '<div class="card empty"><div class="ic">📊</div>No attendance recorded in this period yet</div>'; return; }
   const ins = dbInsights(st, isHR);
+  const dl = st.daily.filter(x=>x.exp), dlL = dl.map(x=>fmtDW(x.date));
   let h = '';
   if(isHR){
     const dept = users ? dbDept(st.people, users) : null;
     h += `<div class="kpis">
-      ${dbKpi('Attendance rate', st.tot.rate, '%', R.label, 'var(--good)', DI.check, dbSpark(st.daily.filter(x=>x.rate!=null).map(x=>x.rate),'var(--good)'), '')}
-      ${dbKpi('Punctuality', st.tot.punct, '%', st.tot.late+' late arrivals', 'var(--serious)', DI.clock, dbSpark(st.daily.filter(x=>x.exp).map(x=>x.late),'var(--serious)'), '')}
-      ${dbKpi('Absences', st.tot.absent, '', st.tot.leave+' paid leave days', 'var(--crit)', DI.x, dbSpark(st.daily.filter(x=>x.exp).map(x=>x.absent),'var(--crit)'), '')}
-      ${dbKpi('Hours worked', Math.round(st.tot.hours).toLocaleString('en-IN'), 'h', Math.round(st.tot.extra)+' h beyond '+DB_FULLDAY+' h/day', 'var(--blue)', DI.hours, '', '')}
+      ${dbKpi('Attendance rate', st.tot.rate, '%', R.label, 'var(--accent)', DI.check, dbSpark(dl.map(x=>x.rate),'#93c5fd',dlL,v=>v+'%'), pv?dbDelta(st.tot.rate, pv.tot.rate, true, ' pts', 'Previous '+R.days+' days: '+pv.tot.rate+'%'):'', '', {pct:st.tot.rate, ring:true, featured:true, prev: pv?'Previous period: '+pv.tot.rate+'%':''})}
+      ${dbKpi('Punctuality', st.tot.punct, '%', st.tot.late+' late arrivals', 'var(--serious)', DI.clock, dbSpark(dl.map(x=>x.late),'var(--serious)',dlL,v=>v+' late'), pv?dbDelta(st.tot.punct, pv.tot.punct, true, ' pts', 'Previous '+R.days+' days: '+pv.tot.punct+'%'):'', '', {pct:st.tot.punct, ring:true, prev: pv?'Previous period: '+pv.tot.punct+'%':''})}
+      ${dbKpi('Absences', st.tot.absent, '', st.tot.leave+' paid leave days', 'var(--crit)', DI.x, dbSpark(dl.map(x=>x.absent),'var(--crit)',dlL,v=>v+' absent'), pv?dbDelta(st.tot.absent, pv.tot.absent, false, '', 'Previous '+R.days+' days: '+pv.tot.absent):'', '', {prev: pv?'Previous period: '+pv.tot.absent:''})}
+      ${dbKpi('Hours worked', Math.round(st.tot.hours).toLocaleString('en-IN'), 'h', Math.round(st.tot.extra)+' h beyond '+DB_FULLDAY+' h/day', 'var(--blue)', DI.hours, dbSpark(dl.map(x=>x.present+x.half),'var(--blue)',dlL,v=>v+' at work'), pv?dbDelta(Math.round(st.tot.hours), Math.round(pv.tot.hours), true, '', 'Previous '+R.days+' days: '+Math.round(pv.tot.hours)+' h'):'', '', {prev: pv?'Previous period: '+Math.round(pv.tot.hours).toLocaleString('en-IN')+' h':''})}
     </div>
     <div class="dgrid">
       <div class="card s12"><div class="ch"><div><h3>Team attendance heatmap</h3><div class="chart-sub">Every person, every day · ${esc(R.label)}</div></div></div>${dbHeatmap(st.people, dates)}</div>
@@ -1873,30 +1206,7 @@ async function dbAnalytics(){
     <div class="dgrid"><div class="card s12"><div class="ch"><div><h3>Arrival pattern</h3><div class="chart-sub">Your punch-in compared with your shift</div></div></div>${dbArrivals(rows)}</div></div>`;
   }
   box.innerHTML = h;
-}
-function dbTrendChart(daily){
-  const data = daily.filter(x=>x.exp>0);
-  if(!data.length) return '<div class="empty">No data yet</div>';
-  const W=Math.max(520, data.length*24), H=200, L=30, Rp=34, T=12, B=26;
-  const iw=W-L-Rp, ih=H-T-B, maxV=Math.max(1,...data.map(x=>x.exp));
-  const step=iw/data.length, bw=Math.max(5,Math.min(16,step-6));
-  const y=v=>T+ih-(v/maxV)*ih, yr=p=>T+ih-(p/100)*ih;
-  let g='';
-  [0,.25,.5,.75,1].forEach(f=>{ const yy=T+ih-f*ih; g+=`<line x1="${L}" y1="${yy}" x2="${W-Rp}" y2="${yy}" stroke="var(--line)" stroke-dasharray="${f?'3 4':''}"/><text x="${L-6}" y="${yy+3}" text-anchor="end">${Math.round(maxV*f)}</text><text x="${W-Rp+6}" y="${yy+3}">${Math.round(f*100)}%</text>`; });
-  let bars='', pts=[];
-  const ser=[['present','var(--good)'],['half','var(--warn)'],['leave','var(--violet)'],['absent','var(--crit)']];
-  data.forEach((x,i)=>{
-    const cx=L+i*step+step/2; let top=T+ih;
-    const tip=`${fmtDW(x.date)}\\nPresent ${x.present} · Half ${x.half}\\nLeave ${x.leave} · Absent ${x.absent}\\nLate ${x.late} · Rate ${x.rate}%`;
-    ser.forEach(([k,c])=>{ const hh=(x[k]/maxV)*ih; if(hh<=0) return; top-=hh; bars+=`<rect class="hov" x="${cx-bw/2}" y="${top}" width="${bw}" height="${Math.max(1.5,hh-1.5)}" rx="2.5" fill="${c}" onmousemove="tipShow(event,'${tip}')" onmouseleave="tipHide()"/>`; });
-    if(x.rate!=null) pts.push([cx, yr(x.rate)]);
-    if(data.length<=12 || i%Math.ceil(data.length/10)===0) bars+=`<text x="${cx}" y="${H-8}" text-anchor="middle">${x.date.slice(8)}/${x.date.slice(5,7)}</text>`;
-  });
-  const line = pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
-  return `<div style="overflow-x:auto"><svg class="chart-svg axis" viewBox="0 0 ${W} ${H}" style="min-width:${Math.min(W,520)}px" role="img" aria-label="Attendance trend">${g}${bars}
-    ${pts.length>1?`<path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`:''}
-    ${pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.6" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.8"/>`).join('')}</svg></div>
-    <div class="legend"><span><i style="background:var(--good)"></i>Present</span><span><i style="background:var(--warn)"></i>Half day</span><span><i style="background:var(--violet)"></i>Leave</span><span><i style="background:var(--crit)"></i>Absent</span><span><i style="background:var(--accent);height:3px;border-radius:2px"></i>Attendance rate</span></div>`;
+  dbCountUp(box);
 }
 function dbHeatmap(people, dates){
   if(!people.length) return '<div class="empty">No data</div>';
@@ -2031,7 +1341,7 @@ async function dbExportPdf(btn){
     const R = DB_STATS.range, st = DB_STATS.stats, F = OC_FIRM, D = window.jspdf.jsPDF;
     const doc = new D({unit:'mm', format:'a4', orientation:'landscape', compress:true});
     const W=297, H=210, M=12, RIGHT=W-M;
-    const INK=[16,23,34], GOLD=[168,118,31], DIM=[91,100,114], LINE=[213,218,226];
+    const INK=[16,23,34], GOLD=[30,64,175], DIM=[91,100,114], LINE=[213,218,226];
     const COLS=[{t:'#',w:9},{t:'Code',w:20},{t:'Employee',w:56},{t:'Present',w:17,c:1},{t:'Half',w:14,c:1},{t:'Absent',w:16,c:1},{t:'Leave',w:15,c:1},{t:'Late',w:14,c:1},{t:'Attend. %',w:20,c:1},{t:'On time %',w:20,c:1},{t:'Avg In',w:19,c:1},{t:'Hours',w:18,c:1},{t:'Avg h/day',w:18,c:1},{t:'>'+DB_FULLDAY+'h',w:17,c:1}];
     let x0=M; COLS.forEach(c=>{ c.x=x0; x0+=c.w; });
     const head = () => {
@@ -2067,7 +1377,7 @@ async function dbExportPdf(btn){
   }catch(e){ toast(e.message||'Could not build the PDF','err'); }
 }
 
-function tile(k,v,s,color){ return `<div class="tile"><div class="k"><span class="dot" style="background:${esc(color)}"></span>${esc(k)}</div><div class="v num">${esc(v)}</div><div class="s">${esc(s)}</div></div>`; }
+function tile(k,v,s,color){ return `<div class="tile" style="--kc:${esc(color)}"><div class="k"><span class="dot" style="background:${esc(color)}"></span>${esc(k)}</div><div class="v num">${esc(v)}</div><div class="s">${esc(s)}</div></div>`; }
 function teamTodayTable(rows){
   const work=rows.filter(r=>!['Week Off','Holiday','Festival Holiday'].includes(r.status));
   if(!work.length) return '<div class="empty">No records today</div>';
@@ -2391,6 +1701,14 @@ async function devCapPick(inp){
 
 /* While the camera is running or a selfie is waiting, a background refresh must not
    redraw this screen — that is what used to turn the camera box black. */
+/* A queued (offline) punch flips the screen to the next punch type straight
+   away, so nobody presses Punch In twice while waiting for signal. */
+function ocMarkPendingPunch(){
+  const t = S.today = S.today || {};
+  const typ = t.punchedIn ? 'Punch Out' : 'Punch In';
+  t.punches = (t.punches||[]).concat([{type:typ, time:new Date().toTimeString().slice(0,5), pending:true}]);
+  t.punchedIn = !t.punchedIn;
+}
 function ocPunchBusy(){ return !!($('#punchBtn') && (cam.wanted || cam.photo || cam.punching)); }
 function refreshPunchSide(){
   const el=$('#todayPunches'); if(el) el.innerHTML = renderPunchList((S.today&&S.today.punches)||[]);
@@ -2403,6 +1721,7 @@ async function renderPunch(){
      screen to show for it. */
   cam.photo=null; cam.live=null; cam.photoSrc=null; cam.inside=undefined; cam.geo=null; cam.punching=false; stopCam();
   const nextType = !t.punchedIn ? 'Punch In' : 'Punch Out';
+  cam.renderedType = nextType;
   const staff = needPhoto();
   const devCap = staff && ocCanDeviceCapture();
   const camCard = staff ? `
@@ -2447,124 +1766,101 @@ async function renderPunch(){
 function renderPunchList(punches){
   if(!punches.length) return '<div class="empty" style="padding:20px">No punches today yet</div>';
   return punches.map(p=>`<div class="ti"><span class="tdot" style="background:${p.type==='Punch In'?'var(--good)':'var(--crit)'}"></span>
-    <div><div class="tt">${fmtT(p.time)}</div><div class="ty">${esc(p.type)}</div></div>
+    <div><div class="tt">${fmtT(p.time)}</div><div class="ty">${esc(p.type)}${p.pending?' <span class="chip c-pending" title="Saved on this phone — it will be sent when the internet is back">⏳ waiting for signal</span>':''}</div></div>
     ${p.photo?`<img src="${esc(p.photo)}" alt="" loading="lazy">`:''}</div>`).join('');
 }
 function tickClock(){ const n=new Date(); const el=$('#liveClock'); if(!el){clearInterval(window._clk);return;}
   el.innerHTML=n.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})+`<small> ${n.toLocaleTimeString('en-IN',{second:'2-digit'}).padStart(2,'0')}s</small>`;
   $('#liveDate').textContent=n.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'}); }
-/* ================= LOCATION — robust multi-stage GPS =================
-   PURANI PROBLEM: sirf ek getCurrentPosition({enableHighAccuracy:true, timeout:15000}).
-   Andar baithe employee ko 15 sec me satellite fix nahi milta -> TIMEOUT -> permanent
-   "Location unavailable" error, aur dobara koshish bhi nahi hoti thi.
-   AB: Stage 1 = fast network fix, Stage 2 = watchPosition se high-accuracy refine,
-   error code ke hisaab se sahi message, aur Retry link.
-   STRICT GEO-FENCE: office se 100 m ke andar hi punch — koi GPS-error ki chhoot nahi.
-   GPS accuracy ±50 m ya behtar honi chahiye, warna confirm hi nahi ho sakta ki aap
-   andar ho. Punch dabane ke waqt location DOBARA li jaati hai aur phir se check hoti hai. */
-const GEO_MAX_RADIUS = 100;    // metres — hard ceiling, Settings me zyada likha ho tab bhi
-const GEO_MAX_ACC    = 50;     // metres — isse kharaab accuracy par punch nahi
-const GEO_FIX_MAX_AGE= 30000;  // ms — punch ke liye location itni purani se zyada nahi
-const GPS_GOOD_ACC  = 20;      // metres — itni accuracy mil gayi to refine band
-const GPS_REFINE_MS = 600000;  // screen khula rahe to 10 min tak location taaza rakhte hain
-let gpsWatchId=null, gpsHardTimer=null, gpsLastFix=null;
+/* ================= LOCATION — js/geo.js engine =================
+   The rules are unchanged and strict: a punch needs a reading from the last
+   30 s, accurate to ±50 m, inside the office radius (max 100 m). What changed
+   is HOW the reading is obtained — see js/geo.js. In short: the phone's own
+   satellite GPS is used continuously (no office Wi-Fi, power or internet
+   needed), the watch restarts itself after timeouts, and the BEST recent
+   reading is used rather than just the latest. */
+const GEO_MAX_RADIUS = OCGeo.RULES.MAX_RADIUS_M;   // 100 m hard ceiling
+const GEO_MAX_ACC    = OCGeo.RULES.MAX_ACC_M;      // ±50 m
+const GEO_FIX_MAX_AGE= OCGeo.RULES.FIX_MAX_AGE_MS; // 30 s
+let gpsTracker = null, gpsLastFix = null;
 
-function stopGPS(){
-  if(gpsWatchId!==null){ try{ navigator.geolocation.clearWatch(gpsWatchId); }catch(e){} gpsWatchId=null; }
-  if(gpsHardTimer){ clearTimeout(gpsHardTimer); gpsHardTimer=null; }
-}
+function stopGPS(){ if(gpsTracker){ gpsTracker.stop(); gpsTracker = null; } }
 function gpsShow(html, cls){ const d=$('#gpsDot'), t=$('#gpsText'); if(!d||!t) return; d.className='gps-dot '+(cls||''); t.innerHTML=html; }
-const GPS_RETRY = ' <a href="javascript:void(0)" onclick="getGPS()" style="color:var(--blue);font-weight:700;text-decoration:underline">Retry</a>';
+const GPS_RETRY = ' <a href="javascript:void(0)" onclick="getGPS()" class="gps-retry">Retry</a>';
 function gpsIsPWA(){ try{ return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone===true; }catch(e){ return false; } }
-function gpsErrText(err){
-  switch(err && err.code){
-    case 1:  return gpsIsPWA()
-      ? (/Android/i.test(navigator.userAgent||'') ? 'Location permission blocked hai. Ye app <b>Chrome</b> ke through chalta hai — isliye is app ki "App info" me Location ka option nahi milta. Permission Chrome me theek hoti hai:<br>1. Settings → Apps → <b>Chrome</b> → Permissions → Location → <b>Allow</b><br>2. Chrome kholo → ⋮ → Settings → Site settings → Location → <b>weboakcraft.github.io</b> → <b>Allow</b> (ya Reset permissions)<br>3. Phone ki Location / GPS ON honi chahiye<br>Phir ye app band karke dobara kholo ya'+GPS_RETRY : 'Location permission blocked hai — iPhone: Settings → Privacy & Security → Location Services → ON, aur us browser ko "While Using the App" par rakho jisse ye app khulta hai. Phir app band karke dobara kholo ya'+GPS_RETRY)
-      : 'Location permission blocked hai — address bar ke 🔒 / ⓘ icon par tap karo → Permissions → Location → Allow, phir'+GPS_RETRY;
-    case 2:  return 'Phone ki Location service band hai — phone settings me Location ON karo, phir'+GPS_RETRY;
-    default: return 'GPS signal nahi mil raha (chhat ke neeche ho) — khidki ya darwaze ke paas jaakar'+GPS_RETRY;
-  }
+function gpsDeniedText(){
+  return gpsIsPWA()
+    ? (/Android/i.test(navigator.userAgent||'') ? '<b>Location permission is blocked.</b> This app runs through <b>Chrome</b>, so fix it there:<br>1. Phone Settings → Apps → <b>Chrome</b> → Permissions → Location → <b>Allow</b><br>2. Chrome → ⋮ → Settings → Site settings → Location → <b>weboakcraft.github.io</b> → <b>Allow</b><br>3. Keep the phone\'s Location / GPS switched ON<br>It resumes by itself once allowed, or'+GPS_RETRY : '<b>Location permission is blocked.</b> iPhone: Settings → Privacy &amp; Security → Location Services → ON, and set the browser this app opens in to “While Using the App”. Then'+GPS_RETRY)
+    : '<b>Location permission is blocked.</b> Tap the 🔒 / ⓘ icon in the address bar → Permissions → Location → Allow. It resumes by itself once allowed, or'+GPS_RETRY;
 }
-/* Strict office check. No benefit of the doubt: the measured point must be within
-   the radius (max 100 m) AND the fix must be accurate to ±50 m. */
-function geoEval(pos){
-  const g=S.geofence;
-  if(!(g && g.lat && g.lng)) return { ok:true, none:true };
-  const set = Number(g.radius)||0;
-  const radius = set>0 ? Math.min(set, GEO_MAX_RADIUS) : GEO_MAX_RADIUS;
-  const dist = haversineM(pos.lat, pos.lng, Number(g.lat), Number(g.lng));
-  if(!(pos.accuracy <= GEO_MAX_ACC)) return { ok:false, dist, radius, reason:'acc' };
-  return { ok: dist <= radius, dist, radius, reason: dist <= radius ? '' : 'far' };
-}
+/* Kept for callers and tests: same strict check, now in js/geo.js */
+function geoEval(pos){ return OCGeo.evaluate(pos ? {lat:pos.lat, lng:pos.lng, accuracy:pos.accuracy, ts:pos.ts||Date.now()} : null, S.geofence); }
 function geoShow(ge, acc){
   const row=$('#geoRow'); if(!row) return;
   if(ge.none){ row.style.display='none'; return; }
+  if(ge.reason==='nofix'){ row.style.display='none'; return; }
   row.style.display='flex';
   const d=Math.round(ge.dist), far = d>=1000 ? (ge.dist/1000).toFixed(1)+' km' : d+'m';
   $('#geoDot').className='gps-dot '+(ge.ok?'ok':ge.reason==='acc'?'warn':'err');
   $('#geoText').innerHTML = ge.ok
     ? `🏢 You are <b>inside</b> the office zone (${d}m / ${ge.radius}m allowed) ✅`
     : ge.reason==='acc'
-      ? `📡 GPS accuracy is ±${acc}m — need ±${GEO_MAX_ACC}m or better to confirm you are within ${ge.radius}m. Turn on <b>Precise location</b>, step near a window, then`+GPS_RETRY
+      ? `📡 Best GPS reading so far is ±${acc}m — ±${GEO_MAX_ACC}m or better is needed to confirm you are within ${ge.radius}m. Still improving… keep <b>Precise location</b> on and stay near a window or the door.`
       : `⛔ You are <b>${far}</b> from office — punch is allowed only within ${ge.radius}m`;
 }
-function gpsApply(p, refining){
-  gpsLastFix = p;
+function gpsSecs(ms){ return Math.max(0, Math.round(ms/1000)); }
+/* Paint the tracker state onto the punch screen. */
+function gpsRender(st){
+  const b = st.best;
+  if(b){
+    gpsLastFix = {coords:{latitude:b.lat, longitude:b.lng, accuracy:b.accuracy}, timestamp:b.ts};
+    cam.pos = {lat:b.lat, lng:b.lng, accuracy:b.accuracy, ts:b.ts};
+    const weak = b.accuracy > GEO_MAX_ACC;
+    gpsShow(`Location locked <b>±${b.accuracy}m</b> <span class="gps-src">${b.accuracy<=GEO_MAX_ACC?'· GPS':'· improving…'}</span> · <a href="https://maps.google.com/?q=${b.lat},${b.lng}" target="_blank" rel="noopener">map</a>`, weak?'warn':'ok');
+    const ge = st.eval; cam.geo = ge; cam.inside = ge.ok;
+    geoShow(ge, b.accuracy);
+  } else {
+    cam.pos = null; cam.geo = null; cam.inside = undefined;
+    const row=$('#geoRow'); if(row) row.style.display='none';
+    const s = gpsSecs(st.searchingMs);
+    if(st.status==='denied') gpsShow(gpsDeniedText(),'err');
+    else if(st.status==='unsupported') gpsShow('This browser has no GPS support — open the app in Chrome (Android) or Safari (iPhone).','err');
+    else if(st.status==='insecure') gpsShow('This page did not open over https, so location is switched off — use the official https:// link.','err');
+    else if(st.status==='paused') gpsShow('Location paused to save battery.'+GPS_RETRY.replace('Retry','Resume'),'warn');
+    else if(st.status==='unavailable') gpsShow(`<b>Phone location is switched off or unavailable.</b> Turn on Location / GPS in the phone's quick settings — it keeps trying by itself (${s}s).`,'err');
+    else gpsShow(s < 8 ? 'Getting location…'
+      : `Searching for GPS satellites… <b>${s}s</b><br><span class="gps-hint">No Wi-Fi or office power is needed. Indoors without Wi-Fi the first fix can take up to a minute — stand near a window or the door.</span>`, s<8?'':'warn');
+  }
+  checkReady();
+}
+function getGPS(){
+  stopGPS(); gpsLastFix=null; cam.pos=null;
+  if(/FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)/i.test(navigator.userAgent||'')){
+    gpsShow('This link opened inside another app\'s browser — use menu (⋮) → “Open in Chrome / Safari”, otherwise location will not work.','warn');
+  }
+  gpsTracker = new OCGeo.Tracker({
+    geolocation: ('geolocation' in navigator) ? navigator.geolocation : null,
+    permissions: navigator.permissions || null,
+    secure: window.isSecureContext !== false,
+    geofence: S.geofence,
+    onUpdate: gpsRender
+  });
+  gpsTracker.start();
+}
+/* The reading to punch with: the best one from the last 30 s, waiting up to
+   25 s for one that is accurate enough. */
+function gpsFreshFix(){
+  if(!gpsTracker) getGPS();
+  return gpsTracker.fixForPunch().then(b => ({coords:{latitude:b.lat, longitude:b.lng, accuracy:b.accuracy}, timestamp:b.ts}));
+}
+/* Apply a fix chosen for punching (keeps the old call shape used by doPunch). */
+function gpsApply(p){
   const acc = Math.round(p.coords.accuracy||0);
   cam.pos = {lat:p.coords.latitude, lng:p.coords.longitude, accuracy:acc, ts:p.timestamp||Date.now()};
-  const weak = acc > GEO_MAX_ACC;
-  gpsShow(`Location locked <b>±${acc}m</b>${(refining&&weak)?' <span style="color:var(--muted)">· accuracy improve ho rahi hai…</span>':''} · <a href="https://maps.google.com/?q=${cam.pos.lat},${cam.pos.lng}" target="_blank" style="color:var(--blue)">map</a>`, weak?'warn':'ok');
-  // office geo-fence indicator (live distance)
   const ge = geoEval(cam.pos);
   cam.geo = ge; cam.inside = ge.ok;
   geoShow(ge, acc);
   checkReady();
-}
-function gpsRefine(){
-  stopGPS();
-  gpsWatchId = navigator.geolocation.watchPosition(
-    p=>{ const acc=Math.round(p.coords.accuracy||0);
-         if(gpsLastFix && acc > 3*(gpsLastFix.coords.accuracy||1)) return;  // clearly kharaab fix ignore
-         gpsApply(p, acc > GPS_GOOD_ACC); },   /* keep watching while this screen is open, so the fix is always fresh at punch time */
-    err=>{ if(!cam.pos) gpsShow(gpsErrText(err),'err');   // ek bhi fix nahi mila tabhi error dikhao
-           if(err.code===1) stopGPS(); },
-    {enableHighAccuracy:true, timeout:30000, maximumAge:0}
-  );
-  gpsHardTimer = setTimeout(()=>{ stopGPS(); if(gpsLastFix) gpsApply(gpsLastFix,false); }, GPS_REFINE_MS);
-}
-function getGPS(){
-  stopGPS(); gpsLastFix=null;
-  if(!('geolocation' in navigator)){ gpsShow('Is browser me GPS support nahi hai — Chrome (Android) ya Safari (iPhone) me kholo.','err'); return; }
-  if(!window.isSecureContext){ gpsShow('Ye page secure (https) par nahi khula, isliye location band hai — official https:// link use karo.','err'); return; }
-  if(/FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)/i.test(navigator.userAgent))
-    gpsShow('Ye link app ke andar wale browser me khula hai — menu (⋮) → “Open in Chrome / Safari” karo, warna location nahi milegi.','warn');
-  else gpsShow('Getting location…','');
-  // Stage 1 — fast coarse fix (wifi / mobile tower). Andar baithe bhi 1–3 sec me aa jaata hai.
-  navigator.geolocation.getCurrentPosition(
-    p =>{ gpsApply(p,true); gpsRefine(); },
-    e1=>{ if(e1.code===1){ gpsShow(gpsErrText(e1),'err'); return; }  // permission denied — refine bekaar
-          gpsRefine(); },                                            // warna GPS se koshish jaari
-    {enableHighAccuracy:false, timeout:12000, maximumAge:60000}
-  );
-}
-/* A brand-new high-accuracy fix taken at the moment of punching. Falls back to the
-   last fix only if it is less than 30 s old. */
-function gpsFreshFix(){
-  /* the screen keeps a live GPS watch running, so a fix from the last 10 s is "now" */
-  if(gpsLastFix && (Date.now() - (gpsLastFix.timestamp||0)) <= 10000) return Promise.resolve(gpsLastFix);
-  return new Promise((ok, no)=>{
-    const fallback = e => {
-      if(gpsLastFix && (Date.now() - (gpsLastFix.timestamp||0)) <= GEO_FIX_MAX_AGE) ok(gpsLastFix);
-      else no(e && e.code===1 ? new Error('Location permission is blocked — allow it and try again')
-                              : new Error('Could not confirm your location right now — step near a window and try again'));
-    };
-    try{
-      navigator.geolocation.getCurrentPosition(
-        p => (Date.now() - (p.timestamp||Date.now())) <= GEO_FIX_MAX_AGE ? ok(p) : fallback(),
-        fallback,
-        {enableHighAccuracy:true, timeout:15000, maximumAge:0});
-    }catch(e){ fallback(e); }
-  });
 }
 function checkReady(){
   const staff = needPhoto();
@@ -2593,7 +1889,9 @@ async function doPunch(){
   let fix;
   try{ fix = await gpsFreshFix(); }catch(e){ toast(e.message,'err'); restore(); return; }
   if(!$('#punchBtn')) return;
-  gpsApply(fix, false);
+  /* belt and braces: never punch with a reading older than 30 s */
+  if(Date.now() - (fix.timestamp||0) > GEO_FIX_MAX_AGE){ toast('Location reading is too old — wait a moment and try again','err'); restore(); return; }
+  gpsApply(fix);
   const ge = cam.geo || geoEval(cam.pos);
   if(!ge.ok){
     toast(ge.reason==='acc' ? `GPS accuracy ±${cam.pos.accuracy}m is not good enough — need ±${GEO_MAX_ACC}m`
@@ -2614,9 +1912,14 @@ async function doPunch(){
          and can throw away a duplicate arriving with the same clientId. */
       clientTime: new Date().toISOString(), clientId: 'pn_'+Date.now()+'_'+Math.random().toString(36).slice(2,8)});
     cam.punching=false;
-    toast(`✅ ${r.type} saved — ${fmtT(r.time)}`, 'ok');
     cam.photo=null; cam.live=null; cam.photoSrc=null;
-    const d = await api('init', {}, {fresh:true}); S.today=d.today;
+    if(r && r.queued){
+      /* saved on the phone (no internet): the outbox sends it, with the real time, when the connection returns */
+      ocMarkPendingPunch();
+      renderPunch(); return;
+    }
+    toast(r && r.duplicate ? '✅ Already recorded — this punch had reached the server' : `✅ ${r.type} saved — ${fmtT(r.time)}`, 'ok');
+    let d; try{ d = await api('init', {}, {fresh:true}); S.today=d.today; }catch(_e){}
     renderPunch();
   }catch(e){ toast(e.message,'err'); restore(); }
 }
@@ -3278,7 +2581,7 @@ async function renderPayout(){
     <thead><tr><th>Employee</th><th>Days P/A/H</th><th>Paid Leave</th><th>Payable Days</th><th>Basic</th><th>Per Day</th><th>Gross</th><th>Overtime</th><th>Advance</th><th>Late Ded.</th><th>Net Payable</th><th></th></tr></thead>
     <tbody>${d.rows.map((r,i)=>`<tr>
       <td><div class="who"><div class="avatar">${INITIALS(r.name)}</div><div><div>${esc(r.name)}</div><div class="em">#${esc(r.code)} ${r.saved?'· <b style="color:var(--goodtext)">saved</b>':''}${(r.manual||[]).length?' · <b style="color:var(--serious)" title="'+esc((r.manual||[]).join(', '))+'">'+(r.manual||[]).length+' corrected</b>':''}</div></div></div></td>
-      <td class="num">${(r.elapsedWorkingDays==null?r.workingDays:r.elapsedWorkingDays)-r.absent-r.halfDays}/<span style="color:var(--crit)">${r.absent}</span>/<span style="color:#9a6b00">${r.halfDays}</span></td>
+      <td class="num">${(r.elapsedWorkingDays==null?r.workingDays:r.elapsedWorkingDays)-r.absent-r.halfDays}/<span style="color:var(--crit)">${r.absent}</span>/<span style="color:#92400e">${r.halfDays}</span></td>
       <td class="num" title="Opening ${r.paidLeaveOpening||0} + 1 this month · used ${r.paidLeaveUsed||0} · paid half day ${r.paidHalfLeft?'available':(r.paidHalfUsed?'used':'band — discontinued')}">${String(r.type||'').toLowerCase()==='staff'?`<b>${r.paidLeaveBalance||0}</b>${r.paidHalfLeft?' <span style="color:var(--muted)">+&frac12;</span>':''}`:'—'}</td>
       <td class="num"><b>${r.payableDays}</b> / ${r.elapsedDays||r.totalDays}</td>
       <td class="num">${INR(r.basicSalary)}</td><td class="num">${INR(r.perDay)}</td><td class="num">${INR(r.gross)}</td>
@@ -3783,7 +3086,7 @@ async function ocOutboxFlush(){
     while(l.length){
       var item = l[0];
       try{
-        await window.api(item.action, item.payload);
+        await window.api(item.action, item.payload, {noQueue:true});
         sent++; l.shift(); ocOutboxSave(l);
       }catch(e){
         var m = String((e && e.message) || e);
@@ -3797,7 +3100,11 @@ async function ocOutboxFlush(){
   } finally {
     ocFlushing = false;
     ocOutboxBanner();
-    if(sent) { toast(sent + (sent === 1 ? ' saved entry has' : ' saved entries have') + ' been sent ✅', 'ok'); ocRerender(); }
+    if(sent) {
+      toast(sent + (sent === 1 ? ' saved entry has' : ' saved entries have') + ' been sent ✅', 'ok');
+      /* pick up the server's own record of today (the punch now has its real row) */
+      Promise.resolve(window.api('init', {}, {fresh:true})).then(function(d){ if(d && d.today) S.today = d.today; }, function(){}).then(ocRerender);
+    }
     if(refused.length) toast('Could not send: ' + refused[0], 'err');
   }
 }
@@ -3823,7 +3130,19 @@ function ocRerender(){
           ? 'No internet. A punch has to reach the server straight away so the time is recorded correctly.'
           : 'You are offline. This action needs an internet connection.'));
       }
-      return ORIG(action, payload, opts);
+      /* "Online" is not the same as "has internet": during a power cut the
+         phone can stay joined to a dead office router. If the request itself
+         fails, a queueable action is kept on the phone and sent later. The
+         punch carries clientTime (when it was really taken) and clientId (so
+         a request that did arrive is not written twice). */
+      return ORIG(action, payload, opts).catch(function(e){
+        var m = String((e && e.message) || e);
+        if(!(opts && opts.noQueue) && /Network error|taking too long/i.test(m) && ocQueueable(action) && ocOutboxAdd(action, payload)){
+          setTimeout(function(){ toast('No internet right now — saved on this phone with the time you pressed. It will be sent by itself','ok'); }, 60);
+          return {queued:true};
+        }
+        throw e;
+      });
     }
     var key = ocKey(action, payload);
     var cached = ocGet(key);

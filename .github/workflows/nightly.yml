@@ -1,0 +1,42 @@
+name: Nightly attendance audit
+
+# Every night at 23:40 India time (18:10 UTC). Free on GitHub.
+# Reads this month through the Apps Script backend, re-checks attendance and
+# payroll in Python, and writes one summary row to the PY_Audit tab.
+# Does nothing (and succeeds) until the OC_API_URL and OC_SYNC_KEY secrets
+# exist — see APPS_SCRIPT_PATCH.md, part C.
+on:
+  schedule:
+    - cron: '10 18 * * *'
+  workflow_dispatch:
+    inputs:
+      month:
+        description: 'Month to audit (YYYY-MM, blank = this month)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Audit
+        env:
+          OC_API_URL: ${{ secrets.OC_API_URL }}
+          OC_SYNC_KEY: ${{ secrets.OC_SYNC_KEY }}
+          TZ: Asia/Kolkata
+        run: |
+          MONTH="${{ github.event.inputs.month }}"
+          cd python
+          if [ -n "$MONTH" ]; then python -m oc_attendance nightly --month "$MONTH"; else python -m oc_attendance nightly; fi

@@ -1,0 +1,42 @@
+name: Tests
+
+# Runs on every push and pull request. Free on GitHub for this repository.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Python engine + GPS engine + every screen in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install test tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest playwright openpyxl
+          python -m playwright install --with-deps chromium
+
+      - name: GPS / location engine (node)
+        run: node --test tests/js/*.test.js
+
+      - name: Python engine (incl. parity with the app's JavaScript)
+        run: python -m pytest -q tests/python
+
+      - name: Every screen, every role, phone / tablet / desktop, GPS + offline scenarios
+        run: python -m pytest -q tests/e2e

@@ -1,11 +1,30 @@
-# Apps Script patch — offline punch
+# Apps Script patches
+
+The app is fully backward-compatible with the backend you run today — nothing
+breaks if you never paste any of this. Each part switches on one extra
+protection. Paste them into `Code.gs`, then **Deploy → Manage deployments → ✏️
+→ Version: New version → Deploy** (same `/exec` URL, so nothing else changes).
+
+| Part | What it switches on | Needed for |
+|---|---|---|
+| A — offline punch (1–3 below) | punch saved on the phone during an internet cut, sent later with the real time, never twice | power cuts / no internet |
+| B — strict punch security | the 100 m / ±50 m and live-face rules enforced on the server too | nobody can bypass the app |
+| C — Python nightly audit | the GitHub Actions job can read the month and write a `PY_Audit` tab | the Python reports and checks |
+
+> Turn on part A as a whole: the `caps.clientTime` flag in step 1 tells the app
+> the server also does steps 2 **and** 3. Without step 3 a punch whose reply was
+> lost could be written twice.
+
+---
+
+# Part A — offline punch
 
 The app can already save a punch when there is no signal and send it up later.
 It stays switched **off** until the backend agrees to use the time the phone
 recorded, because otherwise a punch taken at 9:30 and uploaded at 11:00 would go
 into the sheet as 11:00 — wrong attendance, silently.
 
-Two small changes to your `Code.gs` turn it on. Nothing else in the app changes.
+Three small changes to your `Code.gs` turn it on. Nothing else in the app changes.
 
 ---
 
@@ -76,9 +95,33 @@ if (cid) {
 }
 ```
 
-If you keep a `clientId` column on the punch sheet you can dedupe against that
-instead, which survives longer than the cache — but the cache alone already
-covers the case that actually happens.
+**Recommended:** also keep a `ClientId` column on the punch sheet (add it as the
+*last* column — no existing column moves) and write `cid` into it. Then a
+duplicate is caught even after the 6-hour cache expires, e.g. a phone that was
+off for a whole night shift:
+
+```js
+function ocSeenClientId(sheet, cid) {
+  var col = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].indexOf('ClientId') + 1;
+  if (!col || sheet.getLastRow() < 2) return false;
+  return sheet.getRange(2, col, sheet.getLastRow() - 1, 1)
+              .createTextFinder(cid).matchEntireCell(true).findNext() !== null;
+}
+```
+
+Use it next to the cache check: `if (cache.get('punch_' + cid) || ocSeenClientId(punchSheet, cid)) …`
+and wrap the whole check-and-append in `LockService.getScriptLock()` so two
+copies arriving in the same second cannot both pass:
+
+```js
+var lock = LockService.getScriptLock();
+lock.waitLock(20000);
+try {
+  // duplicate check …  then appendRow(…)
+} finally {
+  lock.releaseLock();
+}
+```
 
 ---
 
@@ -95,7 +138,7 @@ the punch appears with the time you actually pressed the button.
 
 ---
 
-# Apps Script patch — strict punch security (recommended)
+# Part B — strict punch security (recommended)
 
 The app now blocks a punch on the phone unless:
 
@@ -150,3 +193,95 @@ columns for audit. Then **Deploy → Manage deployments → ✏️ → New versi
 **Note:** the old app version does not send `liveness`, so once this patch is live
 anyone still on a cached old page is refused until it refreshes (it does so by
 itself on the next open).
+
+---
+
+# Part C — Python nightly audit (free, GitHub Actions)
+
+The Python engine in `python/oc_attendance` re-checks every month: attendance
+statistics, late / early / overtime, data problems (missing punch-outs,
+duplicates, punches outside 100 m) and the payout formula. It runs every night
+on GitHub Actions at no cost, and talks to this same script — no Google Cloud
+project, no service account, no billing.
+
+### 1 — Create the secret
+
+Make a long random key (for example in the browser console:
+`crypto.randomUUID() + crypto.randomUUID()`). Then:
+
+* **Apps Script → Project Settings → Script Properties → Add**:
+  `PY_SYNC_KEY` = *the key*
+* **GitHub → repository → Settings → Secrets and variables → Actions → New secret**:
+  `OC_SYNC_KEY` = *the same key*, and `OC_API_URL` = your `/exec` URL
+
+### 2 — Answer the two Python actions
+
+Paste near the top of `doPost`, **before** the Google sign-in check (these
+requests carry the key instead of a user token):
+
+```js
+var ocBody = JSON.parse(e.postData.contents || '{}');
+if (ocBody.syncKey !== undefined) return ocJson(ocPySync(ocBody));
+```
+
+and add these functions (rename `ocJson` to whatever helper your script
+already uses to return JSON, if any):
+
+```js
+function ocJson(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* Constant-time compare, so the key cannot be guessed one character at a time. */
+function ocKeyOk(given) {
+  var want = PropertiesService.getScriptProperties().getProperty('PY_SYNC_KEY') || '';
+  given = String(given || '');
+  if (want.length < 24 || given.length !== want.length) return false;
+  var diff = 0;
+  for (var i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ given.charCodeAt(i);
+  return diff === 0;
+}
+
+function ocPySync(body) {
+  if (!ocKeyOk(body.syncKey)) return { ok: false, error: 'AUTH: bad sync key' };
+  var p = body.payload || {};
+  if (!/^\d{4}-\d{2}$/.test(p.month || '')) return { ok: false, error: 'month must be YYYY-MM' };
+  try {
+    if (body.action === 'pyExport') {
+      // READ ONLY. Re-use exactly what the app's own screens use, as an Admin would see it:
+      return { ok: true, data: {
+        rows:     /* the rows your getReports action returns for p.month */ ocReportRowsForMonth_(p.month),
+        payout:   /* what getPayout returns for p.month: {rows, basis}  */ ocPayoutForMonth_(p.month),
+        geofence: /* the office {lat, lng, radius} that init sends      */ ocOfficeGeofence_()
+      } };
+    }
+    if (body.action === 'pyAudit') {
+      // Writes ONLY to its own tab. No existing sheet or column is touched.
+      var ss = SpreadsheetApp.getActive();
+      var sh = ss.getSheetByName('PY_Audit') || ss.insertSheet('PY_Audit');
+      if (sh.getLastRow() === 0) sh.appendRow(['Run (UTC)', 'Month', 'Rows', 'Employees', 'Attendance %',
+        'Punctuality %', 'Late', 'Absent', 'Hours', 'Payroll issues', 'Data findings', 'Duplicate punches', 'Overall']);
+      var a = p.summary || {};
+      sh.appendRow([a.generatedAt, a.month, a.rows, a.employees, a.attendanceRate, a.punctuality, a.late,
+        a.absent, a.hours, (a.payroll && a.payroll.issues || []).length, JSON.stringify(a.findingCounts || {}),
+        (a.duplicateClientIds || []).length, a.ok ? 'OK' : 'NEEDS ATTENTION']);
+      return { ok: true, data: { written: true } };
+    }
+    return { ok: false, error: 'Unknown sync action' };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message || err) };
+  }
+}
+```
+
+The three `oc…ForMonth_` / `ocOfficeGeofence_` names are placeholders: point
+them at the functions your `getReports`, `getPayout` and `init` handlers already
+call, so the Python job sees exactly the figures the app shows. Paste your
+`Code.gs` in a chat and these can be filled in for you.
+
+### 3 — Run it once by hand
+
+GitHub → **Actions → Nightly attendance audit → Run workflow**. The log prints
+counts only (no names, photos or locations — Actions logs of a public repository
+are public) and a new row appears in the `PY_Audit` tab. Until the secrets
+exist the job simply says "nothing to do" and succeeds.

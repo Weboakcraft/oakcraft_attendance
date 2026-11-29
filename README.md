@@ -5,15 +5,23 @@ one Google sign-in, works on any phone or laptop.
 
 Live at **https://weboakcraft.github.io/oakcraft_attendance/**
 
-| File | What it is |
+| Path | What it is |
 |---|---|
-| `index.html` | The whole app — HTML, CSS and JavaScript in one file, no build step |
-| `sw.js` | Service worker: caches the shell and picks up new versions on the next load |
+| `index.html` | The app's screens and logic — no build step |
+| `css/app.css` | The professional blue theme (light + dark), one set of design tokens |
+| `js/geo.js` | GPS engine — reliable office-location check without office Wi-Fi or power |
+| `js/charts.js` | Dashboard trend chart and metric cards |
+| `python/oc_attendance/` | Python engine: analytics, late / early / overtime rules, payroll checks, data validation, reports, nightly audit |
+| `tests/` | Automatic tests: GPS engine (Node), Python engine, every screen in a real browser |
+| `sw.js` | Service worker: caches the app so it opens without signal |
 | `manifest.json`, `icon-*` | Makes it installable from the browser |
 | `android/` | The Android app (a Trusted Web Activity) |
 | `.well-known/assetlinks.json` | Proves the Android app owns this site — see below |
-| `APPS_SCRIPT_PATCH.md` | Two small backend changes that switch on offline punching |
-| `.github/workflows/android.yml` | Builds and signs the APK |
+| `APPS_SCRIPT_PATCH.md` | Backend changes: offline punch, server-side 100 m check, Python audit |
+| `.github/workflows/` | `tests.yml` runs all tests on every push · `nightly.yml` runs the Python audit · `android.yml` builds the APK |
+
+Everything runs free: the app on GitHub Pages, the backend in Google Apps
+Script with your Google Sheet, Python on GitHub Actions.
 
 The backend is a Google Apps Script talking to a Google Sheet. Its address and
 OAuth client id are in `CONFIG` at the top of the `<script>` block in `index.html`.
@@ -51,7 +59,43 @@ address bar instead of looking like a native app.
 
 ---
 
-## What was fixed in this pass
+## Version 2 — what changed
+
+**Location during power cuts.** GPS on the phone never needed the office's
+power — but indoors the phone locates itself mostly from Wi-Fi, so when the
+office Wi-Fi goes down with the power, the first readings are poor (±60–150 m)
+and the old code gave up or used a worse newer reading. `js/geo.js` now keeps a
+satellite watch running, restarts it after timeouts, keeps the *best* reading
+of the last 30 s, says clearly when permission or Location is off, and waits up
+to 25 s at the moment of punching. **The rules are unchanged:** reading ≤ 30 s
+old, accurate to ±50 m, inside the office radius capped at 100 m.
+
+**No internet.** A punch whose request fails (dead office router, no data) is
+kept on the phone with the time it was taken and sent automatically later,
+de-duplicated by `clientId` — once the backend has part A of
+`APPS_SCRIPT_PATCH.md`. Until then a punch still needs a connection, so time is
+never recorded wrongly.
+
+**Design.** A professional blue theme across every screen, light and dark; the
+styles moved to `css/app.css`.
+
+**Dashboard.** Enterprise metric cards (gradient icons, progress rings,
+interactive sparklines, % change and previous-period values) and a new trend
+chart: 7 / 30 / 90 days, month or custom dates, series on/off, bars or lines,
+previous-period overlay, crosshair tooltip on mouse and touch, animated. Every
+figure comes from the attendance rows; nothing is estimated.
+
+**Python.** `python -m oc_attendance` — `check` (data problems), `report` (CSV /
+Excel, formula-injection safe) and `nightly` (GitHub Actions). Its statistics,
+time parsing, distance and rupees-in-words are tested to match the app's
+JavaScript exactly.
+
+**Tests.** `node --test tests/js/*.test.js`, `pytest tests/python`,
+`pytest tests/e2e` — the e2e suite drives every screen for each role on phone,
+tablet and desktop against a fake backend, plus power-cut, no-Wi-Fi, no-internet,
+permission-off, inside-100 m and outside-100 m punch scenarios.
+
+## Earlier fixes
 
 * **Payout and Settings were unreachable on a phone.** The bottom bar showed only
   the first five screens; Admin has seven. There is now a *More* button.

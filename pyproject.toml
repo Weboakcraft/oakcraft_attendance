@@ -1,0 +1,21 @@
+[project]
+name = "oc-attendance"
+version = "2.0.0"
+description = "OakCraft Attendance — Python engine: analytics, payroll checks, data validation, reports and the nightly audit"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+excel = ["openpyxl>=3.1"]
+test = ["pytest>=8", "playwright>=1.45"]
+
+[project.scripts]
+oc-attendance = "oc_attendance.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["python"]
+
+[tool.pytest.ini_options]
+pythonpath = ["python", "tests/e2e"]
+testpaths = ["tests/python", "tests/e2e"]
+addopts = "-p no:cacheprovider"
