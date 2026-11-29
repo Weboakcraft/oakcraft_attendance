@@ -56,10 +56,16 @@ class MockBackend:
         self.leaves = [
             {"id": "LV1", "name": "Neha Singh", "email": "neha@oakcraft.in", "type": "Casual Leave",
              "start": str(self.today + dt.timedelta(days=2)), "end": str(self.today + dt.timedelta(days=3)),
-             "days": 2, "status": "Pending", "remarks": "Family function", "approvedBy": ""},
+             "days": 2, "status": "Pending", "remarks": "Mam me aaj nhi aa paunga, family function ke liye gaon ja raha hu. Monday se regular aaunga.", "approvedBy": ""},
             {"id": "LV2", "name": "Sunil Kumar", "email": "sunil@oakcraft.in", "type": "Sick Leave",
              "start": str(self.today - dt.timedelta(days=6)), "end": str(self.today - dt.timedelta(days=6)),
              "days": 1, "status": "Approved", "remarks": "Fever", "approvedBy": "riya@oakcraft.in"},
+            {"id": "LV3", "name": "Imran Khan", "email": "imran@oakcraft.in", "type": "Paid Leave",
+             "start": str(self.today - dt.timedelta(days=12)), "end": str(self.today - dt.timedelta(days=11)),
+             "days": 2, "status": "Rejected", "remarks": "Shaadi me jaana hai", "approvedBy": "riya@oakcraft.in"},
+            {"id": "LV4", "name": "Mohit Verma", "email": "mohit@oakcraft.in", "type": "Casual Leave",
+             "start": str(self.today + dt.timedelta(days=5)), "end": str(self.today + dt.timedelta(days=5)),
+             "days": 1, "status": "Pending", "remarks": "", "approvedBy": ""},
         ]
         self.holidays = [{"date": f"{self.today.year}-12-25", "name": "Christmas", "type": "Festival Holiday"}]
         self.settings = {"per_day_rate_basis": "calendar_days", "employee_payslip_visibility": "final_only",
@@ -201,9 +207,14 @@ class MockBackend:
         return {"users": self._users()}
 
     def a_getLeaves(self, p):
+        if self._person(self.me_email)[3] not in ("HR", "Admin"):
+            return {"leaves": [l for l in self.leaves if l["email"] == self.me_email], "users": []}
         return {"leaves": self.leaves, "users": self._users()}
 
     def a_applyLeave(self, p):
+        # the app sends leaveType / startDate / endDate / remarks
+        p = {"type": p.get("leaveType") or p.get("type"), "start": p.get("startDate") or p.get("start"),
+             "end": p.get("endDate") or p.get("end"), "reason": p.get("remarks") or p.get("reason", "")}
         if not p.get("type") or not p.get("start"):
             raise ValueError("Leave type and dates are required")
         lid = "LV%d" % (len(self.leaves) + 1)

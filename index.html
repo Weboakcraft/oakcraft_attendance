@@ -776,7 +776,7 @@ function go(v){
   /* a screen that lives behind "More" still lights the More button up */
   const moreBtn = document.querySelector('#bottomNav [data-v="__more"]');
   if(moreBtn) moreBtn.classList.toggle('active', !document.querySelector('#bottomNav [data-v="'+v+'"]'));
-  stopCam(); stopGPS();
+  stopCam(); stopGPS(); if(typeof lvClose==='function') lvClose();
   const R = {dashboard:renderDashboard,punch:renderPunch,reports:renderReports,leave:renderLeave,mysalary:renderMySalary,users:renderUsers,payout:renderPayout,settings:renderSettings}[v];
   if(typeof R !== 'function'){ S.view='dashboard'; return go('dashboard'); }
   R();
@@ -2330,28 +2330,125 @@ function dl(text,name){
 }
 
 /* ================= LEAVE ================= */
+/* ================= LEAVE =================
+   Main table: six columns only. Remarks and the approve / reject actions live
+   in the View Details panel. Same data, same getLeaves / decideLeave calls. */
+let lvState = { f:'all', q:'' };
+let LV_ROWS = [];
+function lvStatus(l){ const s = String(l.status||'').trim(); return s ? s : 'Pending'; }
+function lvKey(l){ const s = lvStatus(l).toLowerCase(); return s==='approved' ? 'approved' : s==='rejected' ? 'rejected' : s==='pending' ? 'pending' : 'other'; }
+function lvBadge(l){
+  const k = lvKey(l), st = lvStatus(l);
+  const ic = k==='approved' ? '<path d="M20 6L9 17l-5-5"/>' : k==='rejected' ? '<path d="M18 6L6 18M6 6l12 12"/>' : '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>';
+  return `<span class="lr-badge lr-${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>${esc(st)}</span>`;
+}
+function lvType(t){
+  const s = String(t||'—'), k = /sick/i.test(s) ? 'sick' : /paid|earned|privilege/i.test(s) ? 'paid' : /casual/i.test(s) ? 'casual' : /half/i.test(s) ? 'half' : 'other';
+  return `<span class="lr-type lr-t-${k}"><i></i>${esc(s)}</span>`;
+}
+function lvDate(d){ if(!d) return '—'; const x = new Date(String(d).slice(0,10)+'T00:00:00'); return isNaN(x) ? esc(String(d)) : x.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}); }
+function lvDays(n){ const v = Number(n); return isFinite(v) ? (v % 1 ? v.toFixed(1) : String(v)) : esc(String(n||'—')); }
+
 async function renderLeave(){
   loadingView('Leave records…');
   let d; try{ d=await api('getLeaves'); }catch(e){ return errView(e); }
+  LV_ROWS = d.leaves || [];
   const isHR=['HR','Admin'].includes(S.profile.role);
-  const pending=d.leaves.filter(l=>String(l.status).toLowerCase()==='pending'||l.status==='');
+  const cnt = {all:LV_ROWS.length, pending:0, approved:0, rejected:0};
+  let apDays = 0;
+  LV_ROWS.forEach(l=>{ const k=lvKey(l); if(cnt[k]!=null) cnt[k]++; if(k==='approved') apDays += Number(l.days)||0; });
+  const stat = (k,label,val,sub,color,icon) => `<button class="lr-stat${lvState.f===k?' on':''}" style="--kc:${color}" onclick="lvSet('f','${k}')">
+      <span class="lr-si">${icon}</span><span class="lr-sv"><b>${val}</b><span>${label}</span>${sub?`<small>${sub}</small>`:''}</span></button>`;
   $('#main').innerHTML=`
-  <div class="topbar"><div><h2>Leave</h2><div class="sub">${isHR?'Approve/reject team applications':'Apply for leave and check status'}</div></div>
+  <div class="topbar"><div><h2>Leave</h2><div class="sub">${isHR?'Review, approve and track team leave':'Apply for leave and track its status'}</div></div>
   <div class="top-actions"><button class="btn btn-gold" onclick="leaveModal()">+ Apply Leave</button></div></div>
-  ${isHR&&pending.length?`<div class="card" style="margin-bottom:16px;border-left:4px solid var(--warn)"><h3>⏳ ${pending.length} pending approval${pending.length>1?'s':''}</h3></div>`:''}
-  <div class="tbl-wrap"><table>
-    <thead><tr>${isHR?'<th>Employee</th>':''}<th>Type</th><th>From</th><th>To</th><th>Days</th><th>Remarks</th><th>Status</th>${isHR?'<th>Action</th>':''}</tr></thead>
-    <tbody>${d.leaves.length?d.leaves.map(l=>{
-      const st=(l.status||'Pending');
-      const cls=st.toLowerCase()==='approved'?'c-approved':st.toLowerCase()==='rejected'?'c-rejected':'c-pending';
-      return `<tr>${isHR?`<td><div class="who"><div class="avatar">${INITIALS(l.name)}</div><div>${esc(l.name)}</div></div></td>`:''}
-      <td>${esc(l.type)}</td><td>${fmtD(l.start)}</td><td>${fmtD(l.end)}</td><td class="num">${l.days}</td>
-      <td style="white-space:normal;max-width:220px">${esc(l.remarks||'—')}</td>
-      <td><span class="chip ${cls}">${esc(st)}</span></td>
-      ${isHR?`<td>${st.toLowerCase()==='pending'||st===''?`
-        <button class="btn btn-good btn-ic" title="Approve" aria-label="Approve this leave" onclick="decideLeave(${jsArg(l.id)},'Approved')">✓</button>
-        <button class="btn btn-danger btn-ic" title="Reject" aria-label="Reject this leave" onclick="decideLeave(${jsArg(l.id)},'Rejected')">✗</button>`:(esc(l.approvedBy||''))}</td>`:''}</tr>`;
-    }).join(''):`<tr><td colspan="8"><div class="empty"><div class="ic">🌴</div>No leave records</div></td></tr>`}</tbody></table></div>`;
+  <div class="lr-stats">
+    ${stat('all','All requests',cnt.all,'','var(--accent)',DI.leaf)}
+    ${stat('pending','Pending',cnt.pending,isHR&&cnt.pending?'Waiting for your decision':'','var(--warn)',DI.clock)}
+    ${stat('approved','Approved',cnt.approved,apDays?lvDays(apDays)+' day'+(apDays===1?'':'s')+' in total':'','var(--good)',DI.check)}
+    ${stat('rejected','Rejected',cnt.rejected,'','var(--crit)',DI.x)}
+  </div>
+  <div class="card lr-card">
+    <div class="lr-bar">
+      <div class="seg" role="group" aria-label="Filter by status">${[['all','All'],['pending','Pending'],['approved','Approved'],['rejected','Rejected']].map(([k,t])=>`<button class="${lvState.f===k?'on':''}" onclick="lvSet('f','${k}')">${t}<span>${cnt[k]}</span></button>`).join('')}</div>
+      <label class="lr-search">${DI.search}<input type="search" placeholder="Search name or leave type" value="${esc(lvState.q)}" oninput="lvSet('q',this.value,true)" aria-label="Search leave"></label>
+    </div>
+    <div id="lvTable"></div>
+  </div>`;
+  lvDrawTable();
+}
+function lvSet(k, v, keepFocus){ lvState[k] = v; if(keepFocus) lvDrawTable(); else { renderLeaveQuick(); } }
+/* redraw without a network round trip (filters only) */
+function renderLeaveQuick(){
+  document.querySelectorAll('.lr-stat').forEach(b=>b.classList.toggle('on', b.getAttribute('onclick')===`lvSet('f','${lvState.f}')`));
+  document.querySelectorAll('.lr-bar .seg button').forEach((b,i)=>b.classList.toggle('on', ['all','pending','approved','rejected'][i]===lvState.f));
+  lvDrawTable();
+}
+function lvDrawTable(){
+  const box = document.getElementById('lvTable'); if(!box) return;
+  const q = lvState.q.trim().toLowerCase();
+  const rows = LV_ROWS.map((l,i)=>({l,i})).filter(({l})=>(lvState.f==='all' || lvKey(l)===lvState.f)
+    && (!q || String(l.name||'').toLowerCase().includes(q) || String(l.type||'').toLowerCase().includes(q) || String(l.email||'').toLowerCase().includes(q)));
+  if(!rows.length){ box.innerHTML = `<div class="empty"><div class="ic">🌴</div>${LV_ROWS.length?'No leave matches this filter':'No leave records yet'}</div>`; return; }
+  box.innerHTML = `<div class="lr-tbl"><table>
+    <thead><tr><th>Employee Name</th><th>Leave Type</th><th>Start Date</th><th>End Date</th><th class="r">Total Days</th><th>Status</th><th class="r"><span class="sr">Details</span></th></tr></thead>
+    <tbody>${rows.map(({l,i})=>`<tr class="lr-row lr-r-${lvKey(l)}" onclick="lvOpen(${i})">
+      <td data-l="Employee"><div class="who"><div class="avatar">${INITIALS(l.name)}</div><div><div class="nm">${esc(l.name||'—')}</div>${l.email?`<div class="em">${esc(l.email)}</div>`:''}</div></div></td>
+      <td data-l="Leave type">${lvType(l.type)}</td>
+      <td data-l="Start date" class="dt">${lvDate(l.start)}</td>
+      <td data-l="End date" class="dt">${lvDate(l.end)}</td>
+      <td data-l="Total days" class="r num"><b>${lvDays(l.days)}</b></td>
+      <td data-l="Status">${lvBadge(l)}</td>
+      <td class="r lr-act"><button class="btn btn-o btn-sm lr-view" onclick="event.stopPropagation();lvOpen(${i})">View details<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button></td>
+    </tr>`).join('')}</tbody></table></div>
+    <div class="lr-foot">${rows.length} of ${LV_ROWS.length} request${LV_ROWS.length===1?'':'s'}</div>`;
+}
+
+/* ---------- View Details: side panel on desktop, bottom sheet on phones ---------- */
+function lvOpen(i){
+  const l = LV_ROWS[i]; if(!l) return;
+  const isHR=['HR','Admin'].includes(S.profile.role);
+  const k = lvKey(l), pend = k==='pending';
+  const applied = l.appliedOn || l.applied || l.createdAt || l.timestamp || '';
+  const el = document.getElementById('lvDrawer') || (()=>{ const x=document.createElement('div'); x.id='lvDrawer'; x.className='lr-drawer-bg'; x.onclick=e=>{ if(e.target===x) lvClose(); }; document.body.appendChild(x); return x; })();
+  el.innerHTML = `<aside class="lr-drawer" role="dialog" aria-modal="true" aria-labelledby="lvDT">
+    <div class="lr-dh"><div><div class="lr-dk">Leave request</div><h3 id="lvDT">${esc(l.type||'Leave')}</h3></div>
+      <button class="lr-x" onclick="lvClose()" aria-label="Close details"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+    <div class="lr-db">
+      <div class="lr-person"><div class="avatar">${INITIALS(l.name)}</div><div><b>${esc(l.name||'—')}</b>${l.email?`<span>${esc(l.email)}</span>`:''}</div>${lvBadge(l)}</div>
+      <div class="lr-grid">
+        <div><span>Leave type</span>${lvType(l.type)}</div>
+        <div><span>Total days</span><b>${lvDays(l.days)}</b></div>
+        <div><span>Start date</span><b>${lvDate(l.start)}</b></div>
+        <div><span>End date</span><b>${lvDate(l.end)}</b></div>
+      </div>
+      <div class="lr-sec"><div class="lr-sh">Remarks</div><div class="lr-rem">${l.remarks?esc(l.remarks):'<span class="muted">No remarks were added.</span>'}</div></div>
+      <div class="lr-sec"><div class="lr-sh">Progress</div>
+        <ol class="lr-steps">
+          <li class="done"><i></i><div><b>Applied</b><span>${applied?esc(lvDate(applied)):'by '+esc(l.name||'employee')}</span></div></li>
+          <li class="${pend?'now':k}"><i></i><div><b>${pend?'Waiting for approval':esc(lvStatus(l))}</b><span>${pend?'HR / Admin decides':(l.approvedBy?'by '+esc(l.approvedBy):'')}</span></div></li>
+        </ol></div>
+    </div>
+    <div class="lr-df">${isHR && pend ? `
+      <button class="btn btn-danger" onclick="lvDecide(${jsArg(l.id)},'Rejected',this)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg> Reject</button>
+      <button class="btn btn-good" onclick="lvDecide(${jsArg(l.id)},'Approved',this)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> Approve</button>`
+      : `<div class="lr-done">${pend?'This request is waiting for HR / Admin.':(l.approvedBy?esc(lvStatus(l))+' by '+esc(l.approvedBy):esc(lvStatus(l)))}</div><button class="btn btn-o" onclick="lvClose()">Close</button>`}</div>
+  </aside>`;
+  requestAnimationFrame(()=>el.classList.add('open'));
+  document.addEventListener('keydown', lvEsc);
+  const f = el.querySelector('.lr-x'); if(f) f.focus();
+}
+function lvEsc(e){ if(e.key==='Escape') lvClose(); }
+function lvClose(){
+  const el=document.getElementById('lvDrawer'); if(!el) return;
+  el.classList.remove('open'); document.removeEventListener('keydown', lvEsc);
+  setTimeout(()=>{ if(!el.classList.contains('open')) el.innerHTML=''; }, 250);
+}
+async function lvDecide(id, decision, btn){
+  const foot = btn.parentNode; foot.querySelectorAll('button').forEach(b=>b.disabled=true);
+  btn.innerHTML = '<span class="spin"></span> ' + (decision==='Approved'?'Approving…':'Rejecting…');
+  try{ await api('decideLeave',{id,decision}); lvClose(); toast('Leave '+decision,'ok'); renderLeave(); }
+  catch(e){ toast(e.message,'err'); lvOpen(LV_ROWS.findIndex(l=>l.id===id)); }
 }
 function leaveModal(){
   modal(`<h3>Apply Leave</h3><div class="msub">Approved paid leave won't count as Absent in payout (SOP 9.2)</div>
