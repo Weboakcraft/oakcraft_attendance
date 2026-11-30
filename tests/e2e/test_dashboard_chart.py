@@ -1,141 +1,129 @@
-"""The advanced trend chart and the metric cards: interactive, and every number
-traceable to the attendance rows (nothing invented)."""
+"""Dashboard: the old trend chart is gone; the analytics section (cards +
+team heatmap) defaults to the current calendar month and follows a custom
+date range. Every number comes from the attendance rows."""
 import datetime as dt
+
+HEAT = ".card:has(h3:has-text('Team attendance heatmap'))"
 
 
 def _open(make_app, **kw):
     app = make_app(**kw).open()
-    app.page.wait_for_selector("#dbTrend .tr-svg", timeout=15000)
     app.page.wait_for_selector("#dbAna .kpis", timeout=15000)
     app.page.wait_for_timeout(900)
     return app
 
 
-def _day_counts(backend, date):
-    rows = [r for r in backend.rows if r["date"] == date]
-    return {"present": sum(r["status"] in ("Present", "Working") for r in rows),
-            "half": sum(r["status"] == "Half Day" for r in rows),
-            "absent": sum(r["status"] == "Absent" for r in rows),
-            "leave": sum(r["status"] == "Paid Leave" for r in rows),
-            "late": sum(bool(r["late"]) for r in rows)}
+def _heat_dates(app):
+    return app.page.evaluate("() => dbDates(DB_STATS.range.from, DB_STATS.range.to)")
 
 
-def test_tooltip_numbers_come_from_the_rows(make_app):
+def test_first_chart_is_removed(make_app):
     app = _open(make_app)
-    pts = app.page.evaluate("() => DB_TR_POINTS")
-    assert len(pts) >= 20
-    for p in pts:
-        c = _day_counts(app.backend, p["d"])
-        assert (p["p"], p["h"], p["a"], p["l"], p["lt"]) == (c["present"], c["half"], c["absent"], c["leave"], c["late"]), p["d"]
-        exp = c["present"] + c["half"] + c["absent"] + c["leave"]
-        assert p["e"] == exp and p["r"] == round((c["present"] + c["half"]) / exp * 1000) / 10
-    # days with nobody expected are left out, not drawn as zero
-    sundays = [p for p in pts if dt.date.fromisoformat(p["d"]).weekday() == 6]
-    assert sundays == [] or all(p["e"] > 0 for p in sundays)
-
-
-def test_hover_shows_rich_tooltip(make_app):
-    app = _open(make_app)
-    app.page.locator("#dbTrend .tr-svg").scroll_into_view_if_needed()
-    app.page.wait_for_timeout(300)
-    box = app.page.locator("#dbTrend .tr-svg").bounding_box()
-    app.page.mouse.move(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.5)
-    app.page.wait_for_selector("#dbTrend .tr-tip", state="visible", timeout=3000)
-    tip = app.page.inner_text("#dbTrend .tr-tip")
-    for word in ("attendance", "Present", "Absent", "Late"):
-        assert word in tip
-    assert "vs " in tip                                     # previous-period comparison
-    assert app.page.eval_on_selector("#dbTrend .tr-cross", "e => e.style.display") == "block"
-    app.shot("chart-tooltip")
-    app.page.mouse.move(5, 5)
-    app.page.wait_for_timeout(200)
-    assert not app.page.locator("#dbTrend .tr-tip").is_visible()
-
-
-def test_ranges_series_mode_and_compare(make_app):
-    app = _open(make_app)
-    for span, n in (("7", 7), ("90", 90)):
-        app.page.evaluate("s => dbTrSet('span', s)", span)
-        app.page.wait_for_selector("#dbTrend .tr-svg", timeout=10000)
-        app.page.wait_for_timeout(300)
-        assert ("Last %d days" % n) in app.page.inner_text("#dbTrendSub")
-        days = app.page.evaluate("() => DB_TR_POINTS.map(p => p.d)")
-        assert days[-1] == str(app.backend.today) or days[-1] <= str(app.backend.today)
-        first = dt.date.fromisoformat(days[0])
-        assert (app.backend.today - first).days <= n - 1
-    app.page.evaluate("() => dbTrSet('span', 'month')")
-    app.page.wait_for_selector("#dbTrend .tr-svg")
-    assert app.page.evaluate("() => DB_TR_POINTS.every(p => p.d.slice(0,7) === S.month)")
-    app.page.evaluate("() => { dbTrSet('span','custom'); }")
-    app.page.wait_for_selector(".tr-dates input")
-    app.page.evaluate("() => { dbTr.from = ocAddDays(ocToday(), -10); dbTr.to = ocAddDays(ocToday(), -3); dbTrendLoad(); }")
-    app.page.wait_for_timeout(500)
-    d = app.page.evaluate("() => DB_TR_POINTS.map(p => p.d)")
-    assert d[0] >= str(app.backend.today - dt.timedelta(days=10)) and d[-1] <= str(app.backend.today - dt.timedelta(days=3))
-    # series toggles
-    app.page.evaluate("() => dbTrSet('span','30')")
-    app.page.wait_for_selector("#dbTrend .tr-svg")
-    assert app.page.locator("#dbTrend .tr-layer").count() == 4          # present, half, leave, absent
-    app.page.evaluate("() => dbTrToggle('present')")
-    assert app.page.locator("#dbTrend .tr-layer").count() == 3
-    app.page.evaluate("() => dbTrToggle('present')")
-    assert app.page.locator("#dbTrend .tr-rate").count() == 1 and app.page.locator("#dbTrend .tr-avg").count() == 1
-    assert app.page.locator("#dbTrend .tr-heat").count() == len(app.page.evaluate("() => DB_TR_POINTS"))
-    # rate view: no headcount bands, the rate line with its area
-    app.page.evaluate("() => dbTrSet('mode','rate')")
-    assert app.page.locator("#dbTrend .tr-layer").count() == 0
-    assert app.page.locator("#dbTrend .tr-rate").count() == 1 and app.page.locator("#dbTrend .tr-area").count() == 1
-    app.shot("chart-rate")
-    # compare overlay
-    app.page.evaluate("() => dbTrSet('mode','flow')")
-    assert app.page.locator("#dbTrend .tr-prev").count() == 1
-    app.page.evaluate("() => dbTrSet('compare', false)")
-    assert app.page.locator("#dbTrend .tr-prev").count() == 0
+    assert app.page.locator("#dbTrend, .tr-card, .tr-panel, #dbTrTools").count() == 0
+    assert "Attendance trend" not in app.page.inner_text("#main")
+    assert app.page.evaluate("() => typeof dbTrendLoad") == "undefined"
+    assert app.page.locator(HEAT).count() == 1
     assert app.real_errors() == []
 
 
-def test_cards_show_real_previous_period(make_app):
+def test_defaults_to_current_month(make_app):
+    app = _open(make_app)
+    today = app.backend.today
+    r = app.page.evaluate("() => DB_STATS.range")
+    assert r["from"] == today.replace(day=1).isoformat() and r["to"] == today.isoformat()
+    assert app.page.locator("#dbAnaRange .seg button.on").inner_text() == "This month"
+    sub = app.page.locator(HEAT + " .chart-sub").inner_text()
+    assert today.strftime("%B") in sub and "30 days" not in sub
+    assert len(_heat_dates(app)) == today.day          # one column per day of the month so far
+    app.page.locator(HEAT).scroll_into_view_if_needed()
+    app.shot("heatmap-month")
+
+
+def test_heatmap_rates_match_the_rows(make_app):
+    app = _open(make_app)
+    people = app.page.evaluate("() => DB_STATS.stats.people.map(p => ({e:p.email, rate:p.rate, present:p.present, absent:p.absent}))")
+    month = app.backend.today.strftime("%Y-%m")
+    assert people
+    for p in people:
+        rows = [r for r in app.backend.rows if r["email"] == p["e"] and r["date"].startswith(month)]
+        pres = sum(r["status"] in ("Present", "Working") for r in rows)
+        half = sum(r["status"] == "Half Day" for r in rows)
+        absn = sum(r["status"] == "Absent" for r in rows)
+        assert (p["present"], p["absent"]) == (pres, absn), p["e"]
+        work = pres + half + absn
+        assert p["rate"] == (round((pres + half * 0.5) / work * 1000) / 10 if work else 0)
+
+
+def test_custom_range_filters_everything(make_app):
+    app = _open(make_app)
+    t = app.backend.today
+    f, to = (t - dt.timedelta(days=20)).isoformat(), (t - dt.timedelta(days=6)).isoformat()
+    app.page.click("#dbAnaRange button:has-text('Custom range')")
+    app.page.wait_for_selector("#dbAnaFrom")
+    app.page.fill("#dbAnaFrom", f)
+    app.page.dispatch_event("#dbAnaFrom", "change")
+    app.page.wait_for_function("f => DB_STATS && DB_STATS.range.from === f", arg=f, timeout=10000)
+    app.page.wait_for_selector("#dbAnaTo")
+    app.page.fill("#dbAnaTo", to)
+    app.page.dispatch_event("#dbAnaTo", "change")
+    app.page.wait_for_function("t => DB_STATS && DB_STATS.range.to === t", arg=to, timeout=10000)
+    app.page.wait_for_timeout(400)
+    r = app.page.evaluate("() => DB_STATS.range")
+    assert (r["from"], r["to"]) == (f, to)
+    dates = _heat_dates(app)
+    assert dates[0] == f and dates[-1] == to and len(dates) == 15
+    # the cards follow the same period
+    tot = app.page.evaluate("() => DB_STATS.stats.tot")
+    rows = [x for x in app.backend.rows if f <= x["date"] <= to]
+    assert tot["absent"] == sum(x["status"] == "Absent" for x in rows)
+    assert tot["late"] == sum(bool(x["late"]) for x in rows)
+    app.page.locator(HEAT).scroll_into_view_if_needed()
+    app.shot("heatmap-custom")
+    app.page.click("#dbAnaRange button:has-text('This month')")
+    app.page.wait_for_function("t => DB_STATS.range.from === t", arg=t.replace(day=1).isoformat(), timeout=10000)
+    assert app.real_errors() == []
+
+
+def test_custom_range_is_sanitised(make_app):
+    app = _open(make_app)
+    t = app.backend.today
+    # picked backwards and into the future
+    app.page.evaluate("([a,b]) => { dbAna.span='custom'; dbAna.from=a; dbAna.to=b; dbAnalytics(); }",
+                      [(t + dt.timedelta(days=9)).isoformat(), (t - dt.timedelta(days=5)).isoformat()])
+    app.page.wait_for_timeout(700)
+    r = app.page.evaluate("() => DB_STATS.range")
+    assert r["from"] == (t - dt.timedelta(days=5)).isoformat() and r["to"] == t.isoformat()
+    # longer than 62 days
+    app.page.evaluate("([a,b]) => { dbAna.from=a; dbAna.to=b; dbAnalytics(); }",
+                      [(t - dt.timedelta(days=74)).isoformat(), t.isoformat()])
+    app.page.wait_for_timeout(900)
+    assert len(_heat_dates(app)) == 62
+    assert "62 days" in app.page.inner_text("#dbAnaRange")
+
+
+def test_cards_show_real_figures(make_app):
     app = _open(make_app)
     cards = app.page.locator("#dbAna .kpis .kpi")
     assert cards.count() == 4
     first = cards.nth(0)
     assert "kpi-feat" in first.get_attribute("class")
-    assert first.locator(".delta").count() == 1 and first.locator(".kring").count() == 1
-    assert "Previous period" in first.inner_text()
-    # the card's figure equals the analytics computed from the same rows
     st = app.page.evaluate("() => DB_STATS.stats.tot")
-    app.page.wait_for_timeout(900)   # count-up animation
     assert str(st["rate"]).rstrip("0").rstrip(".") in first.locator(".kv").inner_text()
-    for i in range(4):
-        assert cards.nth(i).locator(".spark").count() == 1
-    # sparkline hover shows a labelled value
-    cards.nth(2).scroll_into_view_if_needed()
-    app.page.wait_for_timeout(300)
-    sp = cards.nth(2).locator(".spark").bounding_box()
-    app.page.mouse.move(sp["x"] + sp["width"] * .6, sp["y"] + sp["height"] / 2)
-    app.page.wait_for_timeout(200)
-    assert app.page.locator("#barTip").is_visible() and "absent" in app.page.inner_text("#barTip")
-    app.shot("cards-analytics")
 
 
 def test_employee_dashboard_cards(make_app):
     app = make_app(email="mohit@oakcraft.in").open()
     app.page.wait_for_selector("#main .kpi-feat", timeout=10000)
     assert app.page.locator("#main .kpis").first.locator(".kpi").count() == 4
-    app.page.wait_for_timeout(1500)
+    app.page.wait_for_timeout(1200)
     app.shot("employee-dashboard")
     assert app.real_errors() == []
 
 
-def test_mobile_chart_and_cards(make_app):
-    app = make_app(viewport={"width": 390, "height": 844}).open()
-    app.page.wait_for_selector("#dbTrend .tr-svg", timeout=15000)
-    app.page.locator("#dbTrend").scroll_into_view_if_needed()
-    app.page.wait_for_timeout(800)
-    box = app.page.locator("#dbTrend .tr-svg").bounding_box()
-    app.page.mouse.click(box["x"] + 60, box["y"] + box["height"] / 2)     # tap
-    app.page.wait_for_selector("#dbTrend .tr-tip", state="visible", timeout=3000)
-    app.shot("phone-chart")
-    # nothing wider than the screen except the chart's own scroller
-    over = app.page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
-    assert over <= 1
+def test_mobile_dashboard(make_app):
+    app = _open(make_app, viewport={"width": 390, "height": 844})
+    app.page.click("#dbAnaRange button:has-text('Custom range')")
+    app.page.wait_for_selector("#dbAnaFrom")
+    app.page.locator("#dbAnaRange").scroll_into_view_if_needed()
+    app.shot("phone-range")
+    assert app.page.evaluate("() => document.documentElement.scrollWidth - innerWidth") <= 1

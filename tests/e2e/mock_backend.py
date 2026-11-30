@@ -299,11 +299,13 @@ class MockBackend:
         lat, lng, acc = p.get("lat"), p.get("lng"), p.get("accuracy")
         if lat is None or lng is None:
             raise ValueError("PUNCH: Location missing")
-        if not (isinstance(acc, (int, float)) and acc <= 50):
-            raise ValueError("PUNCH: GPS accuracy must be ±50m or better")
+        if not (isinstance(acc, (int, float)) and acc > 0):
+            raise ValueError("PUNCH: GPS accuracy missing")
         d = self._dist(lat, lng, OFFICE["lat"], OFFICE["lng"])
         if d > OFFICE["radius"]:
             raise ValueError("PUNCH: You are %dm from office — allowed %dm" % (round(d), OFFICE["radius"]))
+        if not (acc <= 50 or d + acc <= OFFICE["radius"]):          # same rule as APPS_SCRIPT_PATCH part B
+            raise ValueError("PUNCH: GPS accuracy must be ±50m or better")
         when = dt.datetime.now(IST)
         if self.client_time and p.get("clientTime"):
             ct = dt.datetime.fromisoformat(str(p["clientTime"]).replace("Z", "+00:00")).astimezone(IST)

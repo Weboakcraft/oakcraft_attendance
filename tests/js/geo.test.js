@@ -68,8 +68,13 @@ test('evaluate: inside / outside / poor accuracy / radius capped at 100 m', () =
   assert.equal(G.evaluate(fx(99, 20), OFFICE).ok, true);
   const out = G.evaluate(fx(101, 10), OFFICE);
   assert.equal(out.ok, false); assert.equal(out.reason, 'far');
-  const acc = G.evaluate(fx(10, 51), OFFICE);
-  assert.equal(acc.ok, false); assert.equal(acc.reason, 'acc');           // inside, but can't prove it
+  const acc = G.evaluate(fx(60, 51), OFFICE);
+  assert.equal(acc.ok, false); assert.equal(acc.reason, 'acc');           // 60 m ± 51 m: could be outside
+  const sure = G.evaluate(fx(20, 70), OFFICE);
+  assert.equal(sure.ok, true); assert.equal(sure.certain, true);          // 20 m ± 70 m: provably inside
+  assert.equal(G.evaluate(fx(31, 70), OFFICE).ok, false);                 // 31 + 70 > 100
+  assert.equal(G.evaluate(fx(99, 50), OFFICE).ok, true);                  // the old ±50 m rule still applies
+  assert.equal(G.evaluate(fx(101, 300), OFFICE).ok, false);               // outside the radius: never
   const wide = G.evaluate(fx(150, 10), { ...OFFICE, radius: 500 });
   assert.equal(wide.ok, false); assert.equal(wide.radius, 100);            // Settings can't widen it
   assert.equal(G.evaluate(fx(40, 10), { ...OFFICE, radius: 60 }).radius, 60); // but can narrow it
@@ -116,13 +121,15 @@ test('2. power cut (no Wi-Fi): tower fix + GPS timeouts, then satellites lock �
   r.tick(600);
   assert.equal(r.last().eval.ok, false);                     // a tower fix can never unlock a punch
   assert.equal(r.last().eval.reason, 'acc');
-  const p = r.tr.fixForPunch();                              // employee taps Punch while still searching
-  for (let k = 0; k < 40; k++) r.tick(1000);
+  let done = false;
+  const p = r.tr.fixForPunch().then((f) => { done = true; return f; });   // employee taps Punch while still searching
+  for (let k = 0; k < 40 && !done; k++) { r.tick(1000); await Promise.resolve(); }
   const fix = await p;
   assert.ok(geo.calls.watch >= 3, 'watch restarted after timeouts');
-  assert.equal(fix.accuracy, 28);
-  r.tick(3000);                                              // a worse ±70 reading arrives later…
-  assert.equal(r.last().best.accuracy, 28);                  // …and does NOT replace the good one
+  assert.equal(fix.accuracy, 60);                            // 30 m ± 60 m is already provably inside
+  r.tick(2100);                                              // ±28 arrives, then a worse ±70…
+  r.tick(2100);
+  assert.equal(r.last().best.accuracy, 28);                  // …which does NOT replace the good one
   assert.equal(r.last().eval.ok, true);
   r.tr.stop();
 });
@@ -203,8 +210,8 @@ test('punch never uses a reading older than 30 s', async (t) => {
   r.tr.stop();
 });
 
-test('accuracy stuck at ±60 m: waits, then hands back the reading — which the rule refuses', async (t) => {
-  const r = run(t, fakeGeo([{ acc: 60, at: 10 }], null));
+test('accuracy stuck at ±60 m, 50 m away: waits, then hands back the reading — which the rule refuses', async (t) => {
+  const r = run(t, fakeGeo([{ acc: 60, at: 50 }], null));
   r.tick(2500);
   const p = r.tr.fixForPunch();
   for (let k = 0; k < 26; k++) r.tick(1000);
@@ -212,4 +219,46 @@ test('accuracy stuck at ±60 m: waits, then hands back the reading — which the
   assert.equal(fix.accuracy, 60);
   assert.equal(G.evaluate(fix, OFFICE).reason, 'acc');
   r.tr.stop();
+});
+
+
+test('power cut, deep inside the building: ±65 m that is provably inside unlocks the punch at once', async (t) => {
+  const r = run(t, fakeGeo([{ acc: 65, at: 15 }], null));
+  r.tick(2500);
+  assert.equal(r.last().eval.ok, true);
+  assert.equal(r.last().eval.certain, true);
+  const fix = await r.tr.fixForPunch();          // no 25 s wait
+  assert.equal(fix.accuracy, 65);
+  r.tr.stop();
+});
+
+test('a noisy reading can never outvote a precise one that says "outside"', (t) => {
+  // precise ±8 m at 140 m (outside) and noisy ±70 m at 10 m ("inside")
+  const r = run(t, fakeGeo([{ acc: 8, at: 140 }, { acc: 70, at: 10 }], null));
+  r.tick(2500); r.tick(2100);
+  assert.equal(r.last().best.accuracy, 8);
+  assert.equal(r.last().eval.ok, false);
+  assert.equal(r.last().eval.reason, 'far');
+  r.tr.stop();
+});
+
+test('only approximate (±1500 m) readings for 20 s: flagged so the app can explain "precise location"', (t) => {
+  const r = run(t, fakeGeo([{ acc: 1500, at: 30 }], null));
+  r.tick(2500);
+  assert.equal(r.last().coarse, false);           // too early to say
+  for (let k = 0; k < 20; k++) r.tick(1000);
+  assert.equal(r.last().coarse, true);
+  assert.equal(r.last().eval.ok, false);
+  r.tr.stop();
+});
+
+test('a running tracker can hand its readings to a new screen (warm start)', (t) => {
+  const r = run(t, fakeGeo([{ acc: 22, at: 10 }], null));
+  r.tick(2500);
+  let got = null;
+  r.tr.setOnUpdate((s) => { got = s; });
+  assert.ok(got && got.best && got.best.accuracy === 22);
+  assert.equal(r.tr.isRunning(), true);
+  r.tr.stop();
+  assert.equal(r.tr.isRunning(), false);
 });

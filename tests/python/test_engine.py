@@ -56,7 +56,10 @@ def test_geofence_rules_match_the_app():
     assert geo.MAX_RADIUS_M == 100 and geo.MAX_ACC_M == 50
     assert geo.evaluate(north(60), OFFICE["lng"], 20, OFFICE).ok
     assert geo.evaluate(north(120), OFFICE["lng"], 5, OFFICE).reason == "far"
-    assert geo.evaluate(north(10), OFFICE["lng"], 51, OFFICE).reason == "acc"
+    assert geo.evaluate(north(60), OFFICE["lng"], 51, OFFICE).reason == "acc"
+    assert geo.evaluate(north(20), OFFICE["lng"], 70, OFFICE).ok            # whole circle inside
+    assert not geo.evaluate(north(31), OFFICE["lng"], 70, OFFICE).ok
+    assert geo.evaluate(north(101), OFFICE["lng"], 300, OFFICE).reason == "acc"
     assert geo.evaluate(north(150), OFFICE["lng"], 5, {**OFFICE, "radius": 900}).radius == 100
     assert geo.evaluate(None, None, None, OFFICE).reason == "nofix"
     assert geo.evaluate(1, 1, 1, None).reason == "none"

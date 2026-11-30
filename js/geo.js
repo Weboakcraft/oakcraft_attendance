@@ -25,8 +25,14 @@
  *
  * What it does NOT do: relax the rules. A punch still needs a reading that is
  *   (a) taken within the last 30 s,
- *   (b) accurate to ±50 m or better, and
- *   (c) inside the office radius, capped at 100 m whatever Settings says.
+ *   (b) inside the office radius, capped at 100 m whatever Settings says, and
+ *   (c) accurate enough to prove (b): either ±50 m or better, or — when the
+ *       error is larger — so close to the office that the WHOLE error circle
+ *       is inside the radius (distance + error ≤ radius). The second case is
+ *       stricter, not looser: it only accepts a reading that cannot be
+ *       outside the 100 m zone even at the far edge of its error circle.
+ * Only the single most accurate fresh reading is judged — never "whichever
+ * reading happens to pass" — so a noisy reading can't outvote a precise one.
  * The same rules are enforced again by the backend (APPS_SCRIPT_PATCH.md).
  */
 (function (root, factory) {
@@ -44,6 +50,8 @@
     PUNCH_WAIT_MS: 25000,   // how long Punch waits for a qualifying reading
     WATCH_TIMEOUT_MS: 20000,
     WATCH_MAX_MS: 600000,   // pause the watch after 10 min on the screen (battery)
+    COARSE_M: 500,          // readings this bad mean "approximate location" or towers only
+    COARSE_AFTER_MS: 20000, // …and if that is all we have after 20 s, say how to fix it
     RETRY_MIN_MS: 1500,
     RETRY_MAX_MS: 15000
   });
@@ -75,8 +83,11 @@
     var radius = set > 0 ? Math.min(set, RULES.MAX_RADIUS_M) : RULES.MAX_RADIUS_M;
     if (!fix) return { ok: false, dist: null, radius: radius, reason: 'nofix' };
     var dist = haversineM(fix.lat, fix.lng, Number(g.lat), Number(g.lng));
-    if (!(fix.accuracy <= RULES.MAX_ACC_M)) return { ok: false, dist: dist, radius: radius, reason: 'acc' };
-    return { ok: dist <= radius, dist: dist, radius: radius, reason: dist <= radius ? '' : 'far' };
+    var precise = fix.accuracy <= RULES.MAX_ACC_M;
+    var certain = dist + fix.accuracy <= radius;      // whole error circle inside the zone
+    if (dist > radius) return { ok: false, dist: dist, radius: radius, reason: precise ? 'far' : 'acc' };
+    if (!precise && !certain) return { ok: false, dist: dist, radius: radius, reason: 'acc' };
+    return { ok: true, dist: dist, radius: radius, reason: '', certain: certain && !precise };
   }
 
   /* Pick the reading to trust: the smallest error circle among the fresh ones;
@@ -130,6 +141,13 @@
     this.permState = 'unknown';
   }
 
+  /* Good enough to stop waiting: ±50 m, or provably inside the zone. */
+  Tracker.prototype._qualifies = function (b) {
+    if (!b) return false;
+    if (b.accuracy <= RULES.MAX_ACC_M) return true;
+    return !!(this.geofence && evaluate(b, this.geofence).ok);
+  };
+
   Tracker.prototype.state = function () {
     var now = this.now();
     var best = bestFix(this.samples, now);
@@ -140,7 +158,9 @@
       error: this.error,
       permission: this.permState,
       searchingMs: this.startedAt ? now - this.startedAt : 0,
-      samples: this.samples.length
+      samples: this.samples.length,
+      // only coarse readings for a while: "approximate location" or no satellites
+      coarse: !!(best && best.accuracy >= RULES.COARSE_M && this.startedAt && now - this.startedAt >= RULES.COARSE_AFTER_MS)
     };
   };
 
@@ -261,6 +281,8 @@
   };
 
   Tracker.prototype.setGeofence = function (g) { this.geofence = g; this._emit(); };
+  Tracker.prototype.setOnUpdate = function (fn) { this.o.onUpdate = fn; this._emit(); };
+  Tracker.prototype.isRunning = function () { return !this.stopped && this.status !== 'paused'; };
 
   /* Promise of the reading to punch with.
      Resolves immediately with a fresh, qualifying reading if we have one;
@@ -272,7 +294,7 @@
     var self = this;
     var st = this.state();
     if (st.status === 'denied') return Promise.reject(this._punchError('denied'));
-    if (st.best && st.best.accuracy <= RULES.MAX_ACC_M) return Promise.resolve(st.best);
+    if (this._qualifies(st.best)) return Promise.resolve(st.best);
     if (this.stopped || this.status === 'paused') this.start();
     return new Promise(function (ok, no) {
       var w = { ok: ok, no: no, timer: null };
@@ -295,7 +317,7 @@
     var st = this.state();
     if (st.status === 'denied') { this.waiters.splice(i, 1); clearTimeout(w.timer); w.no(this._punchError('denied')); return; }
     var b = st.best;
-    if (b && b.accuracy <= RULES.MAX_ACC_M) { this.waiters.splice(i, 1); clearTimeout(w.timer); w.ok(b); return; }
+    if (this._qualifies(b)) { this.waiters.splice(i, 1); clearTimeout(w.timer); w.ok(b); return; }
     if (!final) return;
     this.waiters.splice(i, 1); clearTimeout(w.timer);
     if (b) w.ok(b); else w.no(this._punchError('nofix'));

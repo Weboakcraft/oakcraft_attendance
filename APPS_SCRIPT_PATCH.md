@@ -144,7 +144,9 @@ The app now blocks a punch on the phone unless:
 
 * the person passed a **live face check** (random blink / head-turn / smile, with a
   3-D parallax test that a photo or another phone's screen cannot pass), and
-* they are **within 100 m** of the office with GPS accuracy of **±50 m or better**,
+* they are **within 100 m** of the office, with a GPS reading accurate enough to
+  prove it — **±50 m or better**, or so close that the whole error circle is
+  inside the 100 m zone (distance + accuracy ≤ 100 m),
   measured again at the moment they press Punch.
 
 A phone-side check can be skipped by someone who calls the backend directly, so
@@ -159,12 +161,15 @@ function ocCheckPunch(payload, email, geofence, isStaff) {
   if (geofence && geofence.lat && geofence.lng) {
     var lat = Number(payload.lat), lng = Number(payload.lng), acc = Number(payload.accuracy);
     if (!isFinite(lat) || !isFinite(lng)) throw new Error('PUNCH: Location missing');
-    if (!(acc <= OC_MAX_ACC_M)) throw new Error('PUNCH: GPS accuracy must be ±' + OC_MAX_ACC_M + 'm or better');
+    if (!isFinite(acc) || acc <= 0) throw new Error('PUNCH: GPS accuracy missing');
     var R = 6371000, r = Math.PI / 180, dLa = (geofence.lat - lat) * r, dLo = (geofence.lng - lng) * r;
     var a = Math.pow(Math.sin(dLa / 2), 2) + Math.cos(lat * r) * Math.cos(geofence.lat * r) * Math.pow(Math.sin(dLo / 2), 2);
     var dist = 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     var radius = Math.min(Number(geofence.radius) || OC_MAX_RADIUS_M, OC_MAX_RADIUS_M);
     if (dist > radius) throw new Error('PUNCH: You are ' + Math.round(dist) + 'm from office — allowed ' + radius + 'm');
+    // Accuracy must PROVE the person is inside: ±50 m, or the whole error circle
+    // inside the zone (distance + accuracy ≤ radius). Same rule as js/geo.js.
+    if (!(acc <= OC_MAX_ACC_M || dist + acc <= radius)) throw new Error('PUNCH: GPS accuracy must be ±' + OC_MAX_ACC_M + 'm or better');
   }
   // 2 — live face check (Staff only — they are the ones who send a selfie)
   if (isStaff) {

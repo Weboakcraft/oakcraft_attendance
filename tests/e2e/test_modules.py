@@ -68,5 +68,5 @@ def test_app_opens_offline_from_cache(make_app):
     app.page.wait_for_selector("#main .kpis, #main .card", timeout=15000)
     sheet_ok = app.page.evaluate("() => getComputedStyle(document.querySelector('.sidebar') || document.body).position !== 'static'")
     assert sheet_ok, "css/app.css did not load from the cache"
-    assert app.page.evaluate("() => typeof OCGeo === 'object' && typeof dbTrendLoad === 'function'")
+    assert app.page.evaluate("() => typeof OCGeo === 'object' && typeof dbAnalytics === 'function'")
     app.ctx.set_offline(False)

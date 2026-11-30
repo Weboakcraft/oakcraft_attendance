@@ -633,6 +633,7 @@ $('#loginScreen').style.display='none';
 $('#app').style.display='block';
 buildNav(); go(S.view||'dashboard');
 if(!quiet) ocPrefetch();
+gpsWarmUp();
 }
 async function boot(){
 $('#loginErr').style.display='none';
@@ -776,7 +777,7 @@ function go(v){
   /* a screen that lives behind "More" still lights the More button up */
   const moreBtn = document.querySelector('#bottomNav [data-v="__more"]');
   if(moreBtn) moreBtn.classList.toggle('active', !document.querySelector('#bottomNav [data-v="'+v+'"]'));
-  stopCam(); stopGPS(); if(typeof lvClose==='function') lvClose();
+  stopCam(); gpsLeaveScreen(); if(typeof lvClose==='function') lvClose();
   const R = {dashboard:renderDashboard,punch:renderPunch,reports:renderReports,leave:renderLeave,mysalary:renderMySalary,users:renderUsers,payout:renderPayout,settings:renderSettings}[v];
   if(typeof R !== 'function'){ S.view='dashboard'; return go('dashboard'); }
   R();
@@ -915,7 +916,9 @@ const DI = {
 };
 const DB_FULLDAY = 8;   /* the same full-day mark the hours chart has always used */
 let dbBoard = { f:'all', q:'' };
-let dbAna = { span:'30' };   /* '30' = last 30 days, 'month' = the month picked above */
+/* Analytics period: 'month' = the current calendar month (default),
+   'custom' = from/to picked by the user (up to 62 days, like the reports). */
+let dbAna = { span:'month', from:'', to:'' };
 let DB_LAST = null;          /* last getDashboard answer, for the board / exports */
 let DB_STATS = null;         /* last analytics, for the exports */
 
@@ -997,11 +1000,6 @@ async function renderDashboard(){
       ${dbKpi('On leave / off', t.onLeave+t.weekOff, '', (d.pendingLeaves||0)+' leave pending', 'var(--violet)', DI.leaf, dbSpark(tr.map(x=>x.leave),'var(--violet)',trL), prev?dbDelta(t.onLeave, prev.leave, false, '', 'Leave compared with the previous day'):'', "go('leave')", {prev: prev?'Previous day on leave: '+prev.leave:''})}
     </div>
     <div class="dgrid">
-      <div class="card chart-card tr-card s12"><div class="ch"><div><h3>Attendance trend</h3><div class="chart-sub" id="dbTrendSub">Daily headcount and attendance rate</div></div></div>
-        <div id="dbTrTools"></div>
-        <div id="dbTrend"><div class="skel skel-row" style="height:230px"></div></div></div>
-    </div>
-    <div class="dgrid">
       <div class="card chart-card s4"><div class="ch"><div><h3>Today at a glance</h3><div class="chart-sub">${fmtDW(d.today)} · ${t.total} employees</div></div></div>
         <div class="donut-wrap">${donutChart([
           {n:'Present',v:t.present,c:'var(--good)'},{n:'Half Day',v:t.halfDay,c:'var(--warn)'},
@@ -1047,12 +1045,12 @@ async function renderDashboard(){
     </div>`;
   }
   html += `<div class="sec-h"><h3>Analytics <span class="pill" id="dbAnaLbl">…</span></h3>
-    <div class="mini-seg"><button class="${dbAna.span==='30'?'on':''}" onclick="dbAna.span='30';dbAnalytics()">Last 30 days</button><button class="${dbAna.span==='month'?'on':''}" onclick="dbAna.span='month';dbAnalytics()">${esc(MONTH_NAME(S.month))}</button></div></div>
+    <div class="ana-range" id="dbAnaRange">${dbRangeTools()}</div></div>
     <div id="dbAna"><div class="dgrid"><div class="card s8"><div class="skel skel-row" style="height:180px"></div></div><div class="card s4"><div class="skel skel-row"></div><div class="skel skel-row"></div><div class="skel skel-row"></div></div></div></div>`;
   $('#main').innerHTML = html;
   dbCountUp($('#main'));
   dbTickClock();
-  if(isHR && d.team){ dbDrawBoard(); dbTrendLoad(); }
+  if(isHR && d.team) dbDrawBoard();
   dbAnalytics();
 }
 function hrsFmt(h){ h = Number(h)||0; const H = Math.floor(h), M = Math.round((h-H)*60); return H+'h'+(M?' '+String(M).padStart(2,'0')+'m':''); }
@@ -1100,12 +1098,43 @@ function dbDrawBoard(){
 function dbOpenPerson(name){ repFilter.emp = name; repFilter.status=''; repFilter.span='month'; repFilter.mode='table'; go('reports'); }
 
 /* ---------- analytics ---------- */
+function dbIso(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+/* The analytics period. Default: 1st of the current month → today. A custom
+   range is clamped to today and to 62 days (the same limit as the reports),
+   and from/to are swapped if picked the wrong way round. */
 function dbRange(){
   const today = ocToday();
-  if(dbAna.span==='month'){ const b=repMonthBounds(S.month); return {from:b.from, to:b.to<today?b.to:today, label:MONTH_NAME(S.month)}; }
-  const f = new Date(); f.setDate(f.getDate()-29);
-  const from = f.getFullYear()+'-'+String(f.getMonth()+1).padStart(2,'0')+'-'+String(f.getDate()).padStart(2,'0');
-  return {from, to:today, label:'Last 30 days'};
+  if(dbAna.span==='custom' && dbAna.from && dbAna.to){
+    let f = dbAna.from, t = dbAna.to;
+    if(f > t){ const x=f; f=t; t=x; }
+    if(t > today) t = today;
+    if(f > t) f = t;
+    const min = new Date(t+'T00:00:00'); min.setDate(min.getDate()-61);
+    const clamped = f < dbIso(min);
+    if(clamped) f = dbIso(min);
+    const lab = d => new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year: f.slice(0,4)===t.slice(0,4)?undefined:'numeric'});
+    return {from:f, to:t, label: lab(f)+' – '+lab(t)+(f.slice(0,4)===t.slice(0,4)?' '+t.slice(0,4):''), clamped};
+  }
+  const month = today.slice(0,7);
+  return {from: month+'-01', to: today, label: MONTH_NAME(month)};
+}
+function dbRangeTools(){
+  const R = dbRange(), today = ocToday();
+  return `<div class="seg" role="group" aria-label="Analytics period">
+      <button class="${dbAna.span==='month'?'on':''}" onclick="dbAnaSet('month')">This month</button>
+      <button class="${dbAna.span==='custom'?'on':''}" onclick="dbAnaSet('custom')">Custom range</button></div>
+    ${dbAna.span==='custom'?`<div class="ana-dates"><label>From<input type="date" id="dbAnaFrom" value="${esc(R.from)}" max="${today}" onchange="dbAnaSet('from',this.value)"></label>
+      <label>To<input type="date" id="dbAnaTo" value="${esc(R.to)}" max="${today}" onchange="dbAnaSet('to',this.value)"></label>
+      ${R.clamped?'<span class="ana-note">Showing the last 62 days of that range</span>':''}</div>`:''}`;
+}
+function dbAnaSet(k, v){
+  if(k==='month'){ dbAna.span='month'; }
+  else if(k==='custom'){
+    dbAna.span='custom';
+    if(!dbAna.from || !dbAna.to){ const t=ocToday(); dbAna.from = t.slice(0,7)+'-01'; dbAna.to = t; }
+  }
+  else if(k==='from' || k==='to'){ if(!v) return; dbAna.span='custom'; dbAna[k]=v; }
+  dbAnalytics();
 }
 function dbDates(from, to){ const out=[]; const d=new Date(from+'T00:00:00'), e=new Date(to+'T00:00:00'); while(d<=e && out.length<62){ out.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')); d.setDate(d.getDate()+1);} return out; }
 function dbMin(t){ const hm=ocParseHM(t); return hm ? hm[0]*60+hm[1] : null; }
@@ -1150,7 +1179,7 @@ function dbStats(rows, dates){
 async function dbAnalytics(){
   const box = document.getElementById('dbAna'); if(!box) return;
   const lbl = document.getElementById('dbAnaLbl');
-  document.querySelectorAll('.sec-h .mini-seg button').forEach((b,i)=>b.classList.toggle('on', (i===0)===(dbAna.span==='30')));
+  const rt = document.getElementById('dbAnaRange'); if(rt) rt.innerHTML = dbRangeTools();
   const R = dbRange(); if(lbl) lbl.textContent = R.label;
   const isHR = !!(DB_LAST && DB_LAST.isHR);
   let rows, users = null;
@@ -1805,9 +1834,9 @@ function geoShow(ge, acc){
   const d=Math.round(ge.dist), far = d>=1000 ? (ge.dist/1000).toFixed(1)+' km' : d+'m';
   $('#geoDot').className='gps-dot '+(ge.ok?'ok':ge.reason==='acc'?'warn':'err');
   $('#geoText').innerHTML = ge.ok
-    ? `🏢 You are <b>inside</b> the office zone (${d}m / ${ge.radius}m allowed) ✅`
+    ? `🏢 You are <b>inside</b> the office zone (${d}m / ${ge.radius}m allowed) ✅${ge.certain?' <span class="gps-src">· even at the edge of the GPS error circle</span>':''}`
     : ge.reason==='acc'
-      ? `📡 Best GPS reading so far is ±${acc}m — ±${GEO_MAX_ACC}m or better is needed to confirm you are within ${ge.radius}m. Still improving… keep <b>Precise location</b> on and stay near a window or the door.`
+      ? `📡 Best GPS reading so far is ±${acc}m — not yet precise enough to confirm you are within ${ge.radius}m (needs ±${GEO_MAX_ACC}m, or a reading whose whole ±${acc}m circle is inside the zone). Still improving… keep <b>Precise location</b> on and stay near a window or the door.`
       : `⛔ You are <b>${far}</b> from office — punch is allowed only within ${ge.radius}m`;
 }
 function gpsSecs(ms){ return Math.max(0, Math.round(ms/1000)); }
@@ -1817,8 +1846,11 @@ function gpsRender(st){
   if(b){
     gpsLastFix = {coords:{latitude:b.lat, longitude:b.lng, accuracy:b.accuracy}, timestamp:b.ts};
     cam.pos = {lat:b.lat, lng:b.lng, accuracy:b.accuracy, ts:b.ts};
-    const weak = b.accuracy > GEO_MAX_ACC;
-    gpsShow(`Location locked <b>±${b.accuracy}m</b> <span class="gps-src">${b.accuracy<=GEO_MAX_ACC?'· GPS':'· improving…'}</span> · <a href="https://maps.google.com/?q=${b.lat},${b.lng}" target="_blank" rel="noopener">map</a>`, weak?'warn':'ok');
+    const ge0 = st.eval || {};
+    const weak = b.accuracy > GEO_MAX_ACC && !ge0.ok;
+    const net = navigator.onLine ? '' : '<br><span class="gps-hint">📴 No internet right now — that is fine, GPS works without it.</span>';
+    const coarse = st.coarse ? `<br><span class="gps-hint"><b>Your phone is only giving an approximate location (±${b.accuracy}m).</b> Turn on <b>precise location</b>: Phone Settings → Apps → Chrome (or Attendance) → Permissions → Location → switch ON “Use precise location”. Also keep Location / GPS ON.</span>` : '';
+    gpsShow(`Location locked <b>±${b.accuracy}m</b> <span class="gps-src">${ge0.ok?'· GPS':'· improving…'}</span> · <a href="https://maps.google.com/?q=${b.lat},${b.lng}" target="_blank" rel="noopener">map</a>${coarse}${net}`, weak?'warn':'ok');
     const ge = st.eval; cam.geo = ge; cam.inside = ge.ok;
     geoShow(ge, b.accuracy);
   } else {
@@ -1836,6 +1868,14 @@ function gpsRender(st){
   checkReady();
 }
 function getGPS(){
+  if(gpsWarmT){ clearTimeout(gpsWarmT); gpsWarmT = 0; }
+  if(gpsTracker && gpsTracker.isRunning()){
+    /* already searching (warm-up from app start, or a quick trip to another
+       screen): keep every reading collected so far */
+    gpsTracker.setGeofence(S.geofence);
+    gpsTracker.setOnUpdate(gpsRender);
+    return;
+  }
   stopGPS(); gpsLastFix=null; cam.pos=null;
   if(/FBAN|FBAV|Instagram|WhatsApp|Line\/|; wv\)/i.test(navigator.userAgent||'')){
     gpsShow('This link opened inside another app\'s browser — use menu (⋮) → “Open in Chrome / Safari”, otherwise location will not work.','warn');
@@ -1848,6 +1888,37 @@ function getGPS(){
     onUpdate: gpsRender
   });
   gpsTracker.start();
+}
+/* GPS warm-up. Indoors without the office Wi-Fi the first satellite fix can
+   take up to a minute, so the search starts as soon as the app opens — but
+   ONLY if location permission was already given (never a surprise prompt on
+   the dashboard) and only while today still needs a punch. Readings stay on
+   the phone; nothing is sent until the employee presses Punch. */
+let gpsWarmT = 0;
+const GPS_WARM_MS = 5*60*1000;
+function gpsNeedsPunch(){
+  const t = S.today || {};
+  if(t.punchedIn) return true;                         // still has to punch out
+  return !(t.punches && t.punches.length);             // hasn't punched in yet
+}
+function gpsWarmUp(){
+  try{
+    if(gpsTracker || !S.profile || !gpsNeedsPunch() || !('geolocation' in navigator)) return;
+    if(!(navigator.permissions && navigator.permissions.query)) return;
+    navigator.permissions.query({name:'geolocation'}).then(function(st){
+      if(!st || st.state !== 'granted' || gpsTracker) return;
+      getGPS();
+      if(S.view !== 'punch') gpsLeaveScreen();
+    }, function(){});
+  }catch(e){}
+}
+/* Leaving the punch screen: stop drawing, keep searching for a few minutes so
+   coming back is instant, then switch the GPS off to save battery. */
+function gpsLeaveScreen(){
+  if(!gpsTracker) return;
+  gpsTracker.setOnUpdate(null);
+  if(gpsWarmT) clearTimeout(gpsWarmT);
+  gpsWarmT = setTimeout(function(){ gpsWarmT = 0; if(S.view !== 'punch') stopGPS(); }, GPS_WARM_MS);
 }
 /* The reading to punch with: the best one from the last 30 s, waiting up to
    25 s for one that is accurate enough. */

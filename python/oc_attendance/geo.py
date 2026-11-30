@@ -1,8 +1,9 @@
 """The office geofence — identical rules to js/geo.js and the Apps Script patch.
 
 A punch is valid only when the reading is
-  * accurate to ±50 m or better, and
-  * within the office radius, which can never exceed 100 m.
+  * within the office radius, which can never exceed 100 m, and
+  * accurate enough to prove it: ±50 m or better, or so close to the office
+    that the whole error circle is inside the radius (distance + error ≤ radius).
 Used by the nightly audit to flag any row that slipped past these rules.
 """
 from __future__ import annotations
@@ -50,6 +51,10 @@ def evaluate(lat, lng, accuracy, office: Optional[dict]) -> GeoResult:
     if not all(map(math.isfinite, (lat, lng, acc))):
         return GeoResult(False, "nofix", None, radius)
     dist = haversine_m(lat, lng, float(office["lat"]), float(office["lng"]))
-    if not acc <= MAX_ACC_M:
+    precise = acc <= MAX_ACC_M
+    certain = dist + acc <= radius          # the whole error circle is inside the zone
+    if dist > radius:
+        return GeoResult(False, "far" if precise else "acc", dist, radius)
+    if not (precise or certain):
         return GeoResult(False, "acc", dist, radius)
-    return GeoResult(dist <= radius, "" if dist <= radius else "far", dist, radius)
+    return GeoResult(True, "", dist, radius)

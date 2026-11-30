@@ -67,7 +67,7 @@ def test_backend_also_refuses_outside_radius(make_app):
     app = make_app(email=LABOUR).open("punch")
     r = app.page.evaluate("""() => api('punch', {lat:%f, lng:%f, accuracy:5, clientId:'x1'}).then(()=>'saved', e=>e.message)""" % (north(150), OFF_LNG))
     assert "allowed 100m" in r
-    r = app.page.evaluate("""() => api('punch', {lat:%f, lng:%f, accuracy:80, clientId:'x2'}).then(()=>'saved', e=>e.message)""" % (north(10), OFF_LNG))
+    r = app.page.evaluate("""() => api('punch', {lat:%f, lng:%f, accuracy:80, clientId:'x2'}).then(()=>'saved', e=>e.message)""" % (north(40), OFF_LNG))
     assert "accuracy" in r
     assert app.backend.punch_log == []
 
@@ -136,3 +136,48 @@ def test_old_backend_never_queues_a_punch(make_app):
     punch(app)
     assert app.page.evaluate("() => ocOutbox().length") == 0
     assert "Network error" in app.page.inner_text("#toast") or "internet" in app.page.inner_text("#toast").lower()
+
+
+def test_deep_inside_with_wide_gps_error_can_punch(make_app):
+    # Power cut, no Wi-Fi: the phone only manages ±65 m, but it is 15 m from the
+    # office pin — the whole error circle is inside 100 m, so the punch is safe.
+    app = make_app(email=LABOUR, geo={"fixes": [{"lat": north(15), "lng": OFF_LNG, "accuracy": 65}]}).open("punch")
+    wait_ready(app)
+    assert "inside" in app.page.inner_text("#geoText")
+    punch(app)
+    assert len(app.backend.punch_log) == 1 and app.backend.punch_log[0]["accuracy"] == 65
+
+
+def test_wide_error_near_the_edge_is_still_refused(make_app):
+    app = make_app(email=LABOUR, geo={"fixes": [{"lat": north(60), "lng": OFF_LNG, "accuracy": 65}]}).open("punch")
+    app.page.wait_for_selector("#geoText:has-text('not yet precise enough')", timeout=10000)
+    assert app.page.locator("#punchBtn").is_disabled()
+
+
+def test_approximate_location_explains_precise_setting(make_app, monkeypatch):
+    app = make_app(email=LABOUR, geo={"fixes": [{"lat": north(300), "lng": OFF_LNG, "accuracy": 1800}]})
+    app.page.add_init_script("window.__fastCoarse = 1")
+    app.open("punch")
+    # jump the tracker clock past the 20 s threshold instead of waiting
+    app.page.evaluate("() => { gpsTracker.startedAt -= 21000; gpsTracker._emit(); }")
+    app.page.wait_for_selector("#gpsText:has-text('precise location')", timeout=5000)
+    assert app.page.locator("#punchBtn").is_disabled()
+
+
+def test_gps_warms_up_on_dashboard_and_survives_navigation(make_app):
+    app = make_app(email=LABOUR, geo={"perm": "granted", "fixes": [{"lat": north(20), "lng": OFF_LNG, "accuracy": 14}]}).open()
+    app.page.wait_for_function("() => typeof gpsTracker !== 'undefined' && gpsTracker && gpsTracker.state().best", timeout=8000)
+    n0 = app.page.evaluate("() => gpsTracker.samples.length")
+    assert n0 >= 1                                             # searched while on the dashboard
+    app.go("leave")
+    app.go("punch")
+    # the same search continues: readings were kept, the button is ready at once
+    app.page.wait_for_function("() => { const b=document.getElementById('punchBtn'); return b && !b.disabled; }", timeout=3000)
+    assert app.page.evaluate("() => gpsTracker.samples.length") >= n0
+
+
+def test_no_warm_up_without_permission(make_app):
+    app = make_app(email=LABOUR, geo={"perm": "prompt", "fixes": [{"lat": north(20), "lng": OFF_LNG, "accuracy": 14}]}).open()
+    app.page.wait_for_timeout(1500)
+    assert app.page.evaluate("() => !gpsTracker")             # never asks for location on the dashboard
+    assert app.page.evaluate("() => window.__geo.log.length") == 0

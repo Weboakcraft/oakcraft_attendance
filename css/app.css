@@ -494,57 +494,11 @@ td .who .em{font-size:11.5px;color:var(--muted)}
 .delta.flat{color:var(--muted);background:color-mix(in srgb,var(--muted) 12%,transparent)}
 @media (max-width:520px){.kpi{min-height:150px;padding:14px 14px 0}.kpi .kspark{margin:auto -14px 0}.kpi .kv{font-size:27px}.kpi .ki{width:34px;height:34px;border-radius:10px}.kpi .kring{display:none}.kpi .kl{font-size:10.5px}.kpi .kv-row{flex-direction:column;align-items:flex-start;gap:6px}}
 
-/* ================= TREND CHART ================= */
-.tr-card .ch{margin-bottom:6px}
-.tr-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:4px 0 10px}
+/* segmented buttons (Leave filters, range pickers) */
 .seg{display:inline-flex;padding:3px;border-radius:11px;background:var(--surface3);border:1px solid var(--hairline)}
 .seg button{padding:6px 11px;border-radius:8px;font-size:12px;font-weight:700;color:var(--muted);transition:background .15s,color .15s}
 .seg button.on{background:var(--surface);color:var(--accent);box-shadow:0 1px 3px rgba(15,27,45,.12)}
 .seg button:hover:not(.on){color:var(--ink)}
-.tr-dates{display:inline-flex;align-items:center;gap:6px}.tr-dates input{width:auto;padding:6px 8px;font-size:12.5px}
-.tr-cmp{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:650;color:var(--ink2);cursor:pointer;margin-left:auto}
-.tr-cmp input{width:auto;accent-color:var(--accent)}
-.tr-series{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-.tr-series button{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;font-size:12px;font-weight:650;color:var(--muted);border:1px solid var(--line);background:var(--surface);transition:all .15s}
-.tr-series button i{width:9px;height:9px;border-radius:3px;background:var(--sc);opacity:.35}
-.tr-series button i.ln{height:3px;width:12px;border-radius:2px}
-.tr-series button.on{color:var(--ink);border-color:color-mix(in srgb,var(--sc) 45%,var(--line));background:color-mix(in srgb,var(--sc) 8%,var(--surface))}
-.tr-series button.on i{opacity:1}
-.tr-prevkey{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);padding:5px 4px}
-.tr-prevkey i{width:14px;border-top:2px dashed var(--muted)}
-.tr-sum{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;border-radius:13px;overflow:hidden;background:var(--hairline);border:1px solid var(--hairline);margin-bottom:12px}
-.tr-sum>div{background:var(--surface2);padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
-.tr-sum>div>span:first-child{font-size:10.5px;font-weight:750;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
-.tr-sum b{font-size:18px;font-weight:800;letter-spacing:-.03em;color:var(--ink)}
-.tr-sum small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tr-sum .delta{align-self:flex-start}
-.tr-wrap{position:relative}
-.tr-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
-.tr-svg{display:block;width:100%;height:auto;touch-action:pan-x}
-.tr-svg text{font-size:10.5px;fill:var(--muted);font-weight:600}
-.tr-svg text.today{fill:var(--accent);font-weight:800}
-.tr-svg .gl{stroke:var(--line);stroke-dasharray:3 4}.tr-svg .gl0{stroke:var(--line)}
-.tr-svg .tr-cross{stroke:var(--accent);stroke-width:1;stroke-dasharray:3 3;opacity:.7;pointer-events:none}
-.tr-svg .tr-hit{cursor:crosshair}
-.tr-svg .tr-rdot{fill:var(--surface);stroke:var(--accent);stroke-width:2;transition:r .15s}
-.tr-svg .tr-rdot.hl{r:5.5;fill:var(--accent);stroke:var(--surface)}
-.tr-svg .tr-rdot.now{stroke-dasharray:2 2}
-.tr-svg.anim .tr-bar{transform-box:fill-box;transform-origin:50% 100%;animation:trbar .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d,0ms)}
-@keyframes trbar{from{transform:scaleY(0)}}
-.tr-svg.anim .tr-line{stroke-dasharray:1;animation:spdraw 1.2s .25s cubic-bezier(.2,.8,.2,1) both}
-.tr-svg.anim .tr-area,.tr-svg.anim .tr-prev{animation:trfade .8s .4s both}
-@keyframes trfade{from{opacity:0}}
-.tr-tip{position:absolute;top:8px;display:none;min-width:190px;padding:11px 12px;border-radius:13px;background:color-mix(in srgb,var(--brand) 94%,transparent);color:#fff;font-size:12px;box-shadow:var(--shadow-lg);backdrop-filter:blur(8px);pointer-events:none;z-index:5;border:1px solid rgba(191,214,255,.14)}
-.tr-tip .tt-h{font-weight:800;font-size:12.5px;margin-bottom:6px}.tr-tip .tt-h em{font-style:normal;font-weight:700;color:#7dd3fc;font-size:11px;margin-left:4px}
-.tr-tip .tt-big{display:flex;align-items:baseline;gap:7px;margin-bottom:6px;padding-bottom:7px;border-bottom:1px solid rgba(191,214,255,.14)}
-.tr-tip .tt-big b{font-size:20px;font-weight:800;letter-spacing:-.03em}.tr-tip .tt-big span{color:rgba(226,234,248,.7)}
-.tr-tip .tt-r{display:flex;align-items:center;gap:7px;padding:1.5px 0}.tr-tip .tt-r i{width:8px;height:8px;border-radius:3px}
-.tr-tip .tt-r span{flex:1;color:rgba(226,234,248,.8)}.tr-tip .tt-r b{font-variant-numeric:tabular-nums}
-.tr-tip .tt-cmp{margin-top:6px;padding-top:6px;border-top:1px solid rgba(191,214,255,.14);color:rgba(226,234,248,.75)}
-.tr-tip .tt-cmp .up{color:#86efac;font-weight:750}.tr-tip .tt-cmp .down{color:#fca5a5;font-weight:750}
-@media (max-width:900px){.tr-sum{grid-template-columns:repeat(3,1fr)}.tr-sum>div:nth-child(n+4){display:none}.tr-cmp{margin-left:0}}
-@media (max-width:520px){.tr-sum{grid-template-columns:repeat(2,1fr)}.tr-sum>div:nth-child(n+3){display:none}.seg button{padding:6px 9px}}
-@media (prefers-reduced-motion: reduce){.kpi,.kpi .kbar i,.kpi .kring-v,.spark .sp-line,.spark .sp-end,.kpi .klive{animation:none}}
 /* GPS status extras */
 .gps-retry{color:var(--accent);font-weight:700;text-decoration:underline}
 .gps-hint{display:block;margin-top:4px;font-size:12px;color:var(--muted);line-height:1.5}
@@ -793,44 +747,6 @@ html.show-intro body{overflow:hidden}
 .td-stats span{display:block;font-size:10.5px;font-weight:750;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .td-stats b{font-size:18px;font-weight:800;letter-spacing:-.03em}
 
-/* ================= TREND CHART v3 — dark glass "flow" panel =================
-   The panel is dark in both themes on purpose: neon lines and glowing bands
-   read best on navy, and it marks the chart as the centre of the dashboard. */
-.tr-panel{position:relative;border-radius:16px;padding:14px 10px 10px;overflow:hidden;isolation:isolate;
-  background:radial-gradient(600px 220px at 85% -10%,rgba(56,189,248,.16),transparent 70%),radial-gradient(500px 240px at 0% 110%,rgba(99,102,241,.18),transparent 70%),linear-gradient(160deg,#0b1f3a 0%,#0a1830 55%,#071226 100%);
-  border:1px solid rgba(148,197,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 18px 40px -24px rgba(7,18,38,.9)}
-.tr-panel::before{content:"";position:absolute;inset:0;z-index:-1;opacity:.35;pointer-events:none;
-  background-image:radial-gradient(rgba(148,197,255,.22) 1px,transparent 1px);background-size:18px 18px;mask-image:linear-gradient(180deg,#000,transparent 85%);-webkit-mask-image:linear-gradient(180deg,#000,transparent 85%)}
-.tr-panel .tr-svg text{fill:rgba(203,213,225,.72);font-size:10.5px;font-weight:600}
-.tr-panel .tr-svg text.pct{fill:rgba(147,197,253,.75)}
-.tr-panel .tr-svg text.today{fill:#7dd3fc;font-weight:800}
-.tr-panel .tr-svg .g{stroke:rgba(148,163,184,.13);stroke-dasharray:2 5}
-.tr-panel .tr-svg .g0{stroke:rgba(148,163,184,.28)}
-.tr-panel .tr-svg .gv{stroke:rgba(148,163,184,.07)}
-.tr-panel .tr-svg .tr-cross{stroke:#7dd3fc;stroke-width:1;stroke-dasharray:none;opacity:.55}
-.tr-panel .tr-svg .tr-hov{fill:#0b1f3a;stroke:#7dd3fc;stroke-width:3;filter:drop-shadow(0 0 6px rgba(125,211,252,.9))}
-.tr-panel .tr-svg .tr-end{fill:#e0f2fe;stroke:#38bdf8;stroke-width:2.5}
-.tr-panel .tr-svg .tr-pulse{fill:none;stroke:#38bdf8;stroke-width:2;transform-box:fill-box;transform-origin:center;animation:trpulse 2.2s ease-out infinite}
-@keyframes trpulse{0%{transform:scale(1);opacity:.9}100%{transform:scale(3.2);opacity:0}}
-.tr-panel .tr-svg .tr-avg{stroke:rgba(125,211,252,.55);stroke-width:1;stroke-dasharray:6 4}
-.tr-panel .tr-svg .tr-avg-tag rect{fill:rgba(14,165,233,.18);stroke:rgba(125,211,252,.45)}
-.tr-panel .tr-svg .tr-avg-tag text{fill:#bae6fd;font-size:10px;font-weight:800}
-.tr-panel .tr-svg .tr-heat{transition:opacity .2s}
-.tr-panel .tr-tip{border-color:rgba(125,211,252,.3);background:rgba(7,18,38,.92);box-shadow:0 18px 40px -12px rgba(0,0,0,.6),0 0 0 1px rgba(56,189,248,.12)}
-.tr-svg.anim .tr-layer{animation:trrise .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d,0ms);transform-box:fill-box;transform-origin:50% 100%}
-@keyframes trrise{from{opacity:0;transform:scaleY(.2)}to{opacity:1;transform:none}}
-.tr-svg.anim .tr-edge{animation:trfade 1s .3s both}
-.tr-svg.anim .tr-rate,.tr-svg.anim .tr-rate-glow,.tr-svg.anim .tr-late{stroke-dasharray:1;animation:spdraw 1.4s .35s cubic-bezier(.2,.8,.2,1) both}
-.tr-svg.anim .tr-heat{animation:trfade .6s .6s both}
-.tr-heatkey{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 8px 0;font-size:11.5px;color:rgba(203,213,225,.75);font-weight:600}
-.tr-heatkey i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.tr-heatkey .hint{margin-left:auto;color:rgba(148,163,184,.7);font-weight:500}
-@media (max-width:520px){.tr-panel{padding:10px 4px 8px;border-radius:14px}.tr-heatkey .hint{display:none}}
-@media (prefers-reduced-motion: reduce){.tr-panel .tr-svg .tr-pulse{animation:none;opacity:0}}
-.tr-panel .tr-svg{width:auto;max-width:none}
-.tr-panel .tr-svg .tr-opentxt{fill:#7dd3fc;font-size:10px;font-weight:700}
-.tr-svg.anim .tr-open{animation:trfade .6s 1.3s both}
-
 /* ================= LEAVE ================= */
 .lr-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
 .lr-stat{--kc:var(--accent);position:relative;display:flex;align-items:center;gap:13px;text-align:left;padding:15px 16px;border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--kc) 5%,var(--surface)),var(--surface) 70%);border:1px solid var(--hairline);box-shadow:var(--shadow);transition:transform .2s,box-shadow .2s,border-color .2s;overflow:hidden}
@@ -931,3 +847,10 @@ html.show-intro body{overflow:hidden}
   .lr-drawer{top:auto;width:100%;max-height:88vh;border-radius:20px 20px 0 0;transform:translateY(104%)}
   .lr-dh{border-radius:20px 20px 0 0}
 }
+/* analytics period picker */
+.ana-range{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.ana-dates{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ana-dates label{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--muted)}
+.ana-dates input{width:auto;height:34px;padding:4px 8px;font-size:12.5px}
+.ana-note{font-size:11.5px;color:var(--warn);font-weight:650}
+@media (max-width:640px){.sec-h{flex-wrap:wrap;gap:10px}.ana-range{width:100%}.ana-dates{width:100%}.ana-dates label{flex:1}.ana-dates input{flex:1;min-width:0}}

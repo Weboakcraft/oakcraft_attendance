@@ -63,12 +63,21 @@ address bar instead of looking like a native app.
 
 **Location during power cuts.** GPS on the phone never needed the office's
 power — but indoors the phone locates itself mostly from Wi-Fi, so when the
-office Wi-Fi goes down with the power, the first readings are poor (±60–150 m)
-and the old code gave up or used a worse newer reading. `js/geo.js` now keeps a
-satellite watch running, restarts it after timeouts, keeps the *best* reading
-of the last 30 s, says clearly when permission or Location is off, and waits up
-to 25 s at the moment of punching. **The rules are unchanged:** reading ≤ 30 s
-old, accurate to ±50 m, inside the office radius capped at 100 m.
+office Wi-Fi goes down with the power, the first satellite fix can take up to a
+minute and early readings are poor. `js/geo.js` therefore:
+- starts searching as soon as the app opens (only if location permission was
+  already given, and only while today still needs a punch) and keeps the search
+  running across screens, so the Punch screen is usually ready at once;
+- keeps a satellite watch running, restarts it after timeouts, and judges the
+  single most accurate reading of the last 30 s;
+- accepts a reading that *proves* the person is inside: ±50 m, or — with a
+  wider error — when the whole error circle is inside the zone
+  (distance + error ≤ radius). This is never looser than before;
+- explains blocked permission, Location switched off, no satellites, and phones
+  giving only an "approximate location" (how to switch on precise location).
+
+**The rules:** reading ≤ 30 s old, inside the office radius capped at 100 m,
+accurate enough to prove it. Nobody outside 100 m can punch.
 
 **No internet.** A punch whose request fails (dead office router, no data) is
 kept on the phone with the time it was taken and sent automatically later,
@@ -80,9 +89,9 @@ never recorded wrongly.
 styles moved to `css/app.css`.
 
 **Dashboard.** Enterprise metric cards (gradient icons, progress rings,
-interactive sparklines, % change and previous-period values) and a new trend
-chart: 7 / 30 / 90 days, month or custom dates, series on/off, bars or lines,
-previous-period overlay, crosshair tooltip on mouse and touch, animated. Every
+interactive sparklines, % change and previous-period values). The Analytics
+section — cards, team heatmap and the other charts — shows the current
+calendar month by default, or any custom date range (up to 62 days). Every
 figure comes from the attendance rows; nothing is estimated.
 
 **Python.** `python -m oc_attendance` — `check` (data problems), `report` (CSV /
