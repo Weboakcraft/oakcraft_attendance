@@ -1,6 +1,6 @@
 /* OakCraft Attendance - service worker (app shell cache) */
-var CACHE = 'oakcraft-shell-v38';
-var ASSETS = ['./', './index.html', './css/app.css', './js/geo.js', './manifest.json', './favicon-48.png',
+var CACHE = 'oakcraft-shell-v39';
+var ASSETS = ['./', './index.html', './css/app.css', './js/geo.js', './js/charts.js', './manifest.json', './favicon-48.png',
               './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', function(e){
