@@ -1,5 +1,12 @@
 # Apps Script patches
 
+> **Status 30 Nov 2026:** Parts A, B, D and E are written into the Apps Script project
+> (saved, self-test `ocSelfTestPendingPatch` = 18/18 passed). They go live when a new
+> version is deployed on the existing deployment (same /exec link). Live punches always use
+> the server clock; only punches the app kept offline (`offline:true`) use the phone's time,
+> and only within 3 min ahead / 12 h back. Part C (Python sync) is optional and not enabled.
+
+
 The app is fully backward-compatible with the backend you run today — nothing
 breaks if you never paste any of this. Each part switches on one extra
 protection. Paste them into `Code.gs`, then **Deploy → Manage deployments → ✏️

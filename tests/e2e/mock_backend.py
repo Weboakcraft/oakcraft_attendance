@@ -54,6 +54,7 @@ class MockBackend:
         self.version = 1
         self.payroll = None          # set of emails on the payroll -> caps.payslip (None = old backend, no flag)
         self.type_override = {}      # email -> employee type, for tests
+
         self.fail_next: int = 0              # simulate dropped requests
         self.rows = self._build_rows()
         self.leaves = [
@@ -323,6 +324,7 @@ class MockBackend:
         cid = p.get("clientId")
         if cid and cid in self.seen_client_ids:
             return {"duplicate": True, "type": "Punch In", "time": ""}
+
         lat, lng, acc = p.get("lat"), p.get("lng"), p.get("accuracy")
         if lat is None or lng is None:
             raise ValueError("PUNCH: Location missing")
@@ -334,7 +336,7 @@ class MockBackend:
         if not (acc <= 50 or d + acc <= OFFICE["radius"]):          # same rule as APPS_SCRIPT_PATCH part B
             raise ValueError("PUNCH: GPS accuracy must be ±50m or better")
         when = dt.datetime.now(IST)
-        if self.client_time and p.get("clientTime"):
+        if self.client_time and p.get("clientTime") and p.get("offline") is True:
             ct = dt.datetime.fromisoformat(str(p["clientTime"]).replace("Z", "+00:00")).astimezone(IST)
             drift = (when - ct).total_seconds()
             if -180 <= drift <= 18 * 3600:

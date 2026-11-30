@@ -181,3 +181,28 @@ def test_no_warm_up_without_permission(make_app):
     app.page.wait_for_timeout(1500)
     assert app.page.evaluate("() => !gpsTracker")             # never asks for location on the dashboard
     assert app.page.evaluate("() => window.__geo.log.length") == 0
+
+
+def test_live_punch_ignores_a_wrong_phone_clock(make_app):
+    # phone clock is 1 hour behind; an ordinary (online) punch must use the server's time
+    app = make_app(email=LABOUR, geo={"fixes": [{"lat": north(20), "lng": OFF_LNG, "accuracy": 12}]}).open("punch")
+    wait_ready(app)
+    app.page.evaluate("() => { const D = Date; window.__realNow = D.now; }")
+    r = app.page.evaluate("""() => api('punch', {lat:%f, lng:%f, accuracy:12, clientId:'clk-1',
+        clientTime: new Date(Date.now() - 3600e3).toISOString()})""" % (north(20), OFF_LNG))
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+    now = dt.datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%H:%M")
+    assert app.backend.punch_log[0]["time"] == now          # not one hour earlier
+
+
+def test_full_phone_storage_never_fakes_a_saved_punch(make_app):
+    app = make_app(email=LABOUR, geo={"fixes": [{"lat": north(20), "lng": OFF_LNG, "accuracy": 12}]}).open("punch")
+    wait_ready(app)
+    # make every write to storage fail, as on a phone with no space left
+    app.page.evaluate("() => { Storage.prototype._set = Storage.prototype.setItem; Storage.prototype.setItem = function(){ throw new DOMException('full', 'QuotaExceededError'); }; }")
+    app.offline_api = True
+    punch(app)
+    assert app.page.evaluate("() => { Storage.prototype.setItem = Storage.prototype._set; return ocOutbox().length; }") == 0
+    assert "saved on this phone" not in app.page.inner_text("#toast")
+    assert "waiting for signal" not in app.page.inner_text("#todayPunches")

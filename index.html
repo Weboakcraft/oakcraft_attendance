@@ -2490,7 +2490,7 @@ function lvOpen(i){
   const l = LV_ROWS[i]; if(!l) return;
   const isHR=['HR','Admin'].includes(S.profile.role);
   const k = lvKey(l), pend = k==='pending';
-  const applied = l.appliedOn || l.applied || l.createdAt || l.timestamp || '';
+  const applied = l.ts || l.appliedOn || l.applied || l.createdAt || l.timestamp || '';
   const el = document.getElementById('lvDrawer') || (()=>{ const x=document.createElement('div'); x.id='lvDrawer'; x.className='lr-drawer-bg'; x.onclick=e=>{ if(e.target===x) lvClose(); }; document.body.appendChild(x); return x; })();
   el.innerHTML = `<aside class="lr-drawer" role="dialog" aria-modal="true" aria-labelledby="lvDT">
     <div class="lr-dh"><div><div class="lr-dk">Leave request</div><h3 id="lvDT">${esc(l.type||'Leave')}</h3></div>
@@ -3268,12 +3268,24 @@ function ocQueueable(action){
   return false;
 }
 function ocOutbox(){ try{ return JSON.parse(localStorage.getItem(OC_OUTBOX_KEY) || '[]'); }catch(e){ return []; } }
-function ocOutboxSave(l){ try{ localStorage.setItem(OC_OUTBOX_KEY, JSON.stringify(l)); }catch(e){} }
+/* Returns false when the phone's storage is full. Saved screens are evicted
+   first (they can be fetched again); a punch must never be "saved" in name only. */
+function ocOutboxSave(l){
+  var v = JSON.stringify(l);
+  try{ localStorage.setItem(OC_OUTBOX_KEY, v); return true; }catch(e){}
+  try{ ocTrim(); ocTrim(); localStorage.setItem(OC_OUTBOX_KEY, v); return true; }catch(e2){ return false; }
+}
 function ocOutboxAdd(action, payload){
   var l = ocOutbox();
   if(l.length >= 40) return false;
+  /* A punch kept for later is marked offline:true. Only such punches may be
+     recorded at the time the button was pressed (clientTime); every live punch
+     is stamped with the server's own clock, so a wrong phone clock can never
+     move an ordinary punch. */
+  if(action === 'punch' && payload && typeof payload === 'object') payload = Object.assign({}, payload, {offline:true});
   l.push({ id:'ob_'+Date.now()+'_'+Math.random().toString(36).slice(2,8), action:action, payload:payload, at:Date.now() });
-  ocOutboxSave(l); ocOutboxBanner(); return true;
+  if(!ocOutboxSave(l)) return false;
+  ocOutboxBanner(); return true;
 }
 function ocOutboxBanner(){
   var n = ocOutbox().length;
