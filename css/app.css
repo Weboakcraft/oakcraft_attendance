@@ -854,3 +854,17 @@ html.show-intro body{overflow:hidden}
 .ana-dates input{width:auto;height:34px;padding:4px 8px;font-size:12.5px}
 .ana-note{font-size:11.5px;color:var(--warn);font-weight:650}
 @media (max-width:640px){.sec-h{flex-wrap:wrap;gap:10px}.ana-range{width:100%}.ana-dates{width:100%}.ana-dates label{flex:1}.ana-dates input{flex:1;min-width:0}}
+
+/* ================= PERFORMANCE on phones and tablets =================
+   Frosted-glass blur behind a sticky header / fixed bottom bar is redrawn on
+   every scroll frame — the single most expensive effect on mid-range Android.
+   Below 900 px the same bars use solid colours instead (they look the same at
+   a glance). Analytics cards further down are not laid out or painted until
+   they are about to scroll into view. */
+@media (max-width:900px){
+  .app-header{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .bottom-nav{background:#0b1f3a;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .modal-bg,.cp-bg,.lr-drawer-bg.open,.intro-feat,.kpi.kpi-feat .ki{-webkit-backdrop-filter:none;backdrop-filter:none}
+  .modal-bg,.cp-bg{background:rgba(8,17,31,.62)}
+}
+#dbAna .dgrid>.card{content-visibility:auto;contain-intrinsic-size:auto 360px}

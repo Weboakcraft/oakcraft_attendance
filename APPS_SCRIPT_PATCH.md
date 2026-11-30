@@ -10,6 +10,8 @@ protection. Paste them into `Code.gs`, then **Deploy → Manage deployments → 
 | A — offline punch (1–3 below) | punch saved on the phone during an internet cut, sent later with the real time, never twice | power cuts / no internet |
 | B — strict punch security | the 100 m / ±50 m and live-face rules enforced on the server too | nobody can bypass the app |
 | C — Python nightly audit | the GitHub Actions job can read the month and write a `PY_Audit` tab | the Python reports and checks |
+| D — My Salary for Staff only | the server refuses `getMyPayout` for Labour / Worker employees | the app hides it already; this closes direct calls |
+| E — faster reports | this month's report is computed once a minute instead of on every request (~9 s each) | speed for everyone |
 
 > Turn on part A as a whole: the `caps.clientTime` flag in step 1 tells the app
 > the server also does steps 2 **and** 3. Without step 3 a punch whose reply was
@@ -290,3 +292,72 @@ GitHub → **Actions → Nightly attendance audit → Run workflow**. The log pr
 counts only (no names, photos or locations — Actions logs of a public repository
 are public) and a new row appears in the `PY_Audit` tab. Until the secrets
 exist the job simply says "nothing to do" and succeeds.
+
+---
+
+# Part D — My Salary only for Staff (server side)
+
+The app no longer shows **My Salary** to Labour and Workers (HR / Admin accounts
+keep it whatever their type, as long as they are on the payroll). That is a
+screen rule. To make sure a Labour / Worker account cannot fetch its payslip by
+calling the backend directly, add this at the top of your `getMyPayout` handler
+(use whatever variable your handler already has for the signed-in user's row):
+
+```js
+// Labour and Workers do not get My Salary (30 Nov 2026). HR / Admin keep it.
+var ocType = String(me.type || '').trim().toLowerCase();
+var ocRole = String(me.role || '').trim();
+if ((ocType === 'labour' || ocType === 'worker') && ocRole !== 'HR' && ocRole !== 'Admin') {
+  throw new Error('PERMISSION: My Salary is available to Staff only');
+}
+```
+
+Nothing is deleted: payout rows stay in the Sheet and HR still sees every
+employee's payslip under **Payout**.
+
+---
+
+# Part E — faster "this month" report (server side)
+
+Measured from the live app: `getReports` for the current month takes **~9 s**
+and returns ~330 KB, because the month is recomputed from the raw punches on
+every call; a finished month takes ~1.7 s. The app now asks for it far less
+often, but every first load still waits for it. Caching the computed month for
+60 seconds in Apps Script's free `CacheService` makes repeat requests ~1–2 s
+for everyone, while a punch still shows within a minute:
+
+```js
+// Wrap the function your getReports action calls (rename to match yours).
+function ocReportsCached_(month, computeFn) {
+  var cache = CacheService.getScriptCache();
+  var key = 'rep_' + month;
+  var hit = ocCacheGetBig_(cache, key);
+  if (hit) return hit;
+  var rows = computeFn(month);                       // the existing, slow computation
+  ocCachePutBig_(cache, key, rows, 60);              // 60 s
+  return rows;
+}
+// CacheService stores at most 100 KB per key, so large months are split into chunks.
+function ocCachePutBig_(cache, key, obj, secs) {
+  var s = JSON.stringify(obj), size = 90000, parts = {}, n = Math.ceil(s.length / size);
+  for (var i = 0; i < n; i++) parts[key + '_' + i] = s.substr(i * size, size);
+  parts[key + '_n'] = String(n);
+  cache.putAll(parts, secs);
+}
+function ocCacheGetBig_(cache, key) {
+  var n = Number(cache.get(key + '_n') || 0); if (!n) return null;
+  var keys = []; for (var i = 0; i < n; i++) keys.push(key + '_' + i);
+  var got = cache.getAll(keys), s = '';
+  for (var j = 0; j < n; j++) { if (got[keys[j]] == null) return null; s += got[keys[j]]; }
+  try { return JSON.parse(s); } catch (e) { return null; }
+}
+```
+
+**Important — cache only the full, unfiltered month.** Put the cache around
+the step that builds *all* employees' rows for the month, and keep your existing
+"Employee sees only their own rows" filter *after* it. Never cache a list that
+was already filtered for one person, or the next caller could receive someone
+else's rows. (Paste your `Code.gs` and this can be wired in for you.)
+
+Clear the cache straight after a punch or an edit so the change appears at once:
+`CacheService.getScriptCache().remove('rep_' + month + '_n');`

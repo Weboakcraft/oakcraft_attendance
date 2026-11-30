@@ -51,6 +51,9 @@ class MockBackend:
         self.punch_log: list[dict] = []      # every punch row written (the "sheet")
         self.seen_client_ids: set[str] = set()
         self.calls: list[str] = []
+        self.version = 1
+        self.payroll = None          # set of emails on the payroll -> caps.payslip (None = old backend, no flag)
+        self.type_override = {}      # email -> employee type, for tests
         self.fail_next: int = 0              # simulate dropped requests
         self.rows = self._build_rows()
         self.leaves = [
@@ -143,6 +146,8 @@ class MockBackend:
     def handle(self, body: dict) -> dict:
         action = body.get("action")
         self.calls.append(action)
+        if action in ("punch", "applyLeave", "decideLeave", "saveSettings"):
+            self.version += 1
         payload = body.get("payload") or {}
         fn = getattr(self, "a_" + str(action), None)
         if fn is None:
@@ -152,14 +157,36 @@ class MockBackend:
         except ValueError as e:
             return {"ok": False, "error": str(e)}
 
+    def a_bootstrap(self, p):
+        """init + dashboard in one round trip, like the live backend."""
+        return {"init": self.a_init({}), "dashboard": self.a_getDashboard({"month": p.get("month")})}
+
+    def a_batch(self, p):
+        """Several reads in one request, like the live backend's batch action."""
+        out = {}
+        for w in p.get("actions") or []:
+            fn = getattr(self, "a_" + str(w.get("action")), None)
+            if not fn:
+                out[w.get("key")] = {"ok": False, "error": "Unknown action"}
+                continue
+            try:
+                out[w.get("key")] = {"ok": True, "data": fn(w.get("payload") or {})}
+            except ValueError as e:
+                out[w.get("key")] = {"ok": False, "error": str(e)}
+        return out
+
     def a_ping(self, p):
-        return {"pong": True}
+        # the live backend returns a data-version stamp that changes on every save
+        return {"pong": True, "v": "v%d" % self.version}
 
     def a_init(self, p):
         n, c, e, ro, t, ti, de = self._person(self.me_email)
         caps = {"dayReportShare": True}
         if self.client_time:
             caps["clientTime"] = True
+        if self.payroll is not None:
+            caps["payslip"] = e in self.payroll
+        t = self.type_override.get(e, t)
         return {"profile": {"name": n, "code": c, "email": e, "role": ro, "type": t, "timing": ti,
                             "department": de},
                 "today": self._today(), "leaveTypes": ["Casual Leave", "Sick Leave", "Paid Leave"],

@@ -23,6 +23,7 @@ def test_employee_sees_only_own_screens(make_app):
     app = make_app(email="mohit@oakcraft.in").open()
     allowed = app.page.evaluate("() => navItems().map(i => i.id)")
     assert "payout" not in allowed and "users" not in allowed and "settings" not in allowed
+    assert "mysalary" not in allowed                                  # Labour: no My Salary screen
     for v in allowed:
         app.go(v)
     assert app.real_errors() == []

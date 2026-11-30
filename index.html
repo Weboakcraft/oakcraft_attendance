@@ -626,6 +626,7 @@ function toggleTheme(){ const cur = document.documentElement.getAttribute('data-
 function ocPaint(d, quiet){
 S.profile=d.profile; S.today=d.today; S.leaveTypes=d.leaveTypes||[]; S.geofence=d.geofence||null;
 S.caps = d.caps || {};   /* caps.clientTime = the backend records the time WE send, not arrival time */
+if(!ocCanView('mysalary')){ try{ Object.keys(localStorage).forEach(function(k){ if(k.indexOf('occ:getMyPayout:')===0) localStorage.removeItem(k); }); }catch(e){} }
 ocApplyRoleStorage(S.profile && S.profile.role);
 ocResumeDone();
 $('#loginErr').style.display='none';
@@ -642,7 +643,12 @@ var warm = ocCached('init', {});
 /* the app is on screen immediately from the last good answer, the network only refreshes it */
 if(warm && warm.profile){ try{ ocPaint(warm, true); }catch(e){} }
 try{
-ocPaint(await ocFirstLoad(), false);
+const fresh = await ocFirstLoad();
+/* The cached copy is already on screen. If the server says exactly the same,
+   don't rebuild the whole app a second time (that was a visible stutter on
+   slower phones) — just start the background work the full paint would. */
+if(warm && warm.profile && JSON.stringify(warm) === JSON.stringify(fresh)){ ocPrefetch(); gpsWarmUp(); }
+else ocPaint(fresh, false);
 }catch(err){
 if(warm && warm.profile) return; /* keep the cached app rather than throwing the user out */
 ocResumeDone();
@@ -693,6 +699,9 @@ function ocRole(){ return (S.profile && S.profile.role) || 'Employee'; }
 function ocCaps(){ return (S && S.caps) || {}; }
 function ocIsAdmin(){ return ocRole()==='Admin'; }
 function ocIsHR(){ return ['HR','Admin'].includes(ocRole()); }
+/* Labour / Worker = location-only punch, no My Salary screen. Anything else
+   (Staff, or no type yet) keeps the Staff behaviour. */
+function ocIsFieldWorker(){ const t = String((S.profile && S.profile.type) || '').trim().toLowerCase(); return t === 'labour' || t === 'worker'; }
 function navItems(){
   const isHR = ocIsHR();
   const items = [
@@ -707,7 +716,12 @@ function navItems(){
      accounts, who are not on the payroll at all. Older sessions whose cached
      init has no caps.payslip fall back to the previous rule. */
   const hasSlip = ocCaps().payslip === undefined ? !isHR : !!ocCaps().payslip;
-  if(hasSlip) items.push({id:'mysalary', t:'My Salary', ic:IC.slip});
+  /* Labour and Workers do not get the My Salary screen (decision of 30 Nov
+     2026). Staff keep it, and so does any HR / Admin account whatever its
+     type. Only the screen is hidden - no salary record is touched, and HR
+     still sees every payslip under Payout. Because go() checks ocCanView(),
+     the screen cannot be opened by typing its address either. */
+  if(hasSlip && (isHR || !ocIsFieldWorker())) items.push({id:'mysalary', t:'My Salary', ic:IC.slip});
   if(isHR) items.push({id:'users',t:'Employees',ic:IC.users});
   /* Payout: HR and Admin as before, plus anyone the backend lets in — Accounts
      keeps an ordinary Employee role but is the person who maintains it. */
@@ -1056,16 +1070,9 @@ async function renderDashboard(){
 function hrsFmt(h){ h = Number(h)||0; const H = Math.floor(h), M = Math.round((h-H)*60); return H+'h'+(M?' '+String(M).padStart(2,'0')+'m':''); }
 function dbTickClock(){ const el=document.getElementById('dbClock'); if(el) el.textContent=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
 setInterval(dbTickClock, 1000);
-/* Live dashboard: re-ask the server every 60 s while the dashboard is open and
-   the tab is visible. The read cache redraws the screen only if anything
-   actually changed, so a quiet minute costs one small request and no flicker. */
-setInterval(function(){
-  try{
-    if(!S || !S.profile || S.view!=='dashboard' || document.hidden || !navigator.onLine) return;
-    if(document.querySelector('.modal-bg.open, .dd.open, .cp-bg.open')) return;
-    api('getDashboard', {month:S.month}).catch(function(){});
-  }catch(e){}
-}, 60000);
+/* Live dashboard: the 25 s 'ping' at the bottom of this file asks Apps Script
+   whether anything changed and redraws the screen only when it did — so no
+   separate dashboard timer is needed (an earlier one doubled the requests). */
 function dbToggleMenu(ev){ ev.stopPropagation(); const dd=ev.currentTarget.closest('.dd'); const open=!dd.classList.contains('open'); dbCloseMenus(); if(open) dd.classList.add('open'); }
 function dbCloseMenus(){ document.querySelectorAll('.dd.open').forEach(x=>x.classList.remove('open')); }
 document.addEventListener('click', function(e){ if(!e.target.closest || !e.target.closest('.dd')) dbCloseMenus(); });
@@ -1183,6 +1190,12 @@ async function dbAnalytics(){
   const R = dbRange(); if(lbl) lbl.textContent = R.label;
   const isHR = !!(DB_LAST && DB_LAST.isHR);
   let rows, users = null;
+  /* the previous period (for the trend chips) is requested at the same time,
+     not after — on a phone that saves a full Apps Script round trip */
+  const pDates = (()=>{ const n = dbDates(R.from, R.to).length;
+    const pt = new Date(R.from+'T00:00:00'); pt.setDate(pt.getDate()-1);
+    const pf = new Date(pt); pf.setDate(pf.getDate()-(n-1)); return {from:dbIso(pf), to:dbIso(pt)}; })();
+  const prevReq = repFetchRange(pDates.from, pDates.to).catch(()=>[]);
   try{
     rows = await repFetchRange(R.from, R.to);
     if(isHR){ try{ users = (ocCached('getUsers',{}) || await api('getUsers')).users || null; }catch(e){ users = null; } }
@@ -1195,11 +1208,8 @@ async function dbAnalytics(){
   R.days = dates.length;
   let pv = null;
   try{
-    const pt = new Date(R.from+'T00:00:00'); pt.setDate(pt.getDate()-1);
-    const pf = new Date(pt); pf.setDate(pf.getDate()-(dates.length-1));
-    const iso = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-    const prows = await repFetchRange(iso(pf), iso(pt));
-    if(prows.length) pv = dbStats(prows, dbDates(iso(pf), iso(pt)));
+    const prows = await prevReq;
+    if(prows.length) pv = dbStats(prows, dbDates(pDates.from, pDates.to));
   }catch(e){ pv = null; }
   if(!document.getElementById('dbAna')) return;
   DB_STATS = {range:R, stats:st, isHR};
@@ -3183,6 +3193,31 @@ var OC_NORERENDER = ['init'];
 var OC_INFLIGHT = {};
 var OC_RERENDERED = {};
 function ocKey(a,p){ try{ return 'occ:'+a+':'+JSON.stringify(p||{}); }catch(e){ return 'occ:'+a; } }
+/* How long a saved answer counts as fresh, so moving between screens does not
+   re-ask Apps Script (1-3 s a call, ~9 s for this month's report) for data it
+   sent moments ago. Freshness is only half the story: the 25 s 'ping' below
+   marks saved answers stale the moment the Sheet changes, and any save here
+   marks them all stale, so a change shows up within about 25 s — at once for
+   your own changes. The heavy month report is the exception: on the dashboard
+   it refreshes at most every 5 minutes (on Reports / Payout every 90 s). */
+var OC_TTL = { init:60e3, getDashboard:60e3, getReports:300e3, getMyAttendance:90e3, getLeaves:90e3,
+  getRawAttendance:300e3, getEditQuota:60e3, getPayout:300e3, getAudit:120e3,
+  getUsers:600e3, getHolidays:600e3, getSettings:600e3, getAccessRequests:300e3 };
+function ocFresh(action, c){
+  var ttl = OC_TTL[action];
+  /* the heavy month report keeps 5 minutes on the dashboard, but on Reports /
+     Payout — where it is the whole screen — it is refreshed after 90 s */
+  if(ttl > 90e3 && typeof S === 'object' && S && (S.view === 'reports' || S.view === 'payout') && /^get(Reports|Payout|RawAttendance)$/.test(action)) ttl = 90e3;
+  return !!(c && ttl && (Date.now() - (c.t||0)) < ttl);
+}
+/* After a save, keep every copy (offline needs them) but make it stale. */
+function ocStaleAll(){
+  try{ Object.keys(localStorage).forEach(function(k){
+    if(k.indexOf('occ:')!==0) return;
+    try{ var v = JSON.parse(localStorage.getItem(k)); if(v && v.t){ v.t = 0; localStorage.setItem(k, JSON.stringify(v)); } }catch(e){}
+  }); }catch(e){}
+}
+var OC_PASSIVE = ['ping','batch','bootstrap'];   /* not saves: never make the cache stale */
 function ocGet(k){ try{ var v=localStorage.getItem(k); return v?JSON.parse(v):null; }catch(e){ return null; } }
 function ocSet(k,d){
   try{ localStorage.setItem(k, JSON.stringify({t:Date.now(), d:d})); }
@@ -3305,7 +3340,10 @@ function ocRerender(){
          fails, a queueable action is kept on the phone and sent later. The
          punch carries clientTime (when it was really taken) and clientId (so
          a request that did arrive is not written twice). */
-      return ORIG(action, payload, opts).catch(function(e){
+      return ORIG(action, payload, opts).then(function(d){
+        if(OC_PASSIVE.indexOf(action) < 0) ocStaleAll();
+        return d;
+      }).catch(function(e){
         var m = String((e && e.message) || e);
         if(!(opts && opts.noQueue) && /Network error|taking too long/i.test(m) && ocQueueable(action) && ocOutboxAdd(action, payload)){
           setTimeout(function(){ toast('No internet right now — saved on this phone with the time you pressed. It will be sent by itself','ok'); }, 60);
@@ -3326,6 +3364,7 @@ function ocRerender(){
     if(opts && opts.fresh){
       return ORIG(action, payload, opts).then(function(d){ ocSet(key, d); ocBanner(false); return d; });
     }
+    if(ocFresh(action, cached)) return Promise.resolve(cached.d);
     var net = OC_INFLIGHT[key];
     if(!net){
       net = ORIG(action, payload, opts).then(function(d){
@@ -3507,7 +3546,7 @@ function ocPrefetch(){
     want.push({key:'getUsers',          action:'getUsers',          payload:{}});
     want.push({key:'getPayout',         action:'getPayout',         payload:{month:S.month}});
     want.push({key:'getAccessRequests', action:'getAccessRequests', payload:{}});
-  } else {
+  } else if(ocCanView('mysalary')){
     want.push({key:'getMyPayout',       action:'getMyPayout',       payload:{month:S.month}});
   }
   if(S.caps && (S.caps.payoutEdit || S.caps.reportEdit || S.caps.payoutView)){
@@ -3518,6 +3557,8 @@ function ocPrefetch(){
     want.push({key:'getAudit',    action:'getAudit',    payload:{}});
   }
   setTimeout(function(){
+    want = want.filter(function(w){ var k = ocKey(w.action, w.payload); return !OC_INFLIGHT[k] && !ocFresh(w.action, ocGet(k)); });
+    if(!want.length) return;
     apiSend('batch', {actions:want}, S.token).then(function(j){
       if(!j || !j.ok || !j.data) return;
       want.forEach(function(w){
@@ -3525,7 +3566,7 @@ function ocPrefetch(){
         if(r && r.ok){ ocSet(ocKey(w.action, w.payload), r.data); }
       });
     }).catch(function(){});
-  }, 400);
+  }, 1500);
 }
 
 </script>
@@ -3795,12 +3836,17 @@ function ocPrefetch(){
   window.apiSend = async function (action, payload, tok, ms) {
     payload = await shrinkSelfie(action, payload);
     var budget = Math.max(Number(ms) || 0, 30000);
-    await slot();
+    var isRead = (typeof OC_READS !== 'undefined') && OC_READS.indexOf(action) >= 0;
+    /* A save (punch, leave, approval, settings…) never waits behind background
+       reads: this month's report alone takes ~9 s in Apps Script, and a punch
+       stuck behind two of them felt like the app had frozen. Saves are rare,
+       so letting them skip the 2-request limit costs nothing. */
+    var urgent = !isRead && ['ping', 'batch'].indexOf(action) < 0;
+    if (!urgent) await slot();
     try {
       /* Reads may be retried freely. A write must NOT be: a punch that timed out
          on the way back has still been recorded, and sending it again produces a
          duplicate punch, leave or payroll row. */
-      var isRead = (typeof OC_READS !== 'undefined') && OC_READS.indexOf(action) >= 0;
       var tries = isRead ? 3 : 1;
       var last;
       for (var i = 0; i < tries; i++) {
@@ -3812,7 +3858,7 @@ function ocPrefetch(){
         }
       }
       throw last;
-    } finally { release(); }
+    } finally { if (!urgent) release(); }
   };
 
   var lastV = null, timer = null, busy = false;
@@ -3821,8 +3867,27 @@ function ocPrefetch(){
     var a = document.querySelector('#sideNav [data-v].active');
     return a ? a.getAttribute('data-v') : 'dashboard';
   }
-  function dropReadCache() {
-    try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf('occ:') === 0) localStorage.removeItem(k); }); } catch (e) {}
+  /* Something changed in the Sheet. Mark the saved answers stale (they stay
+     as offline copies) so the screen refreshes from the server. The heavy
+     month report (~9 s, ~330 KB in Apps Script) is only refreshed if it is
+     older than 5 minutes — or straight away on Reports / Payout, where it is
+     the whole screen. Otherwise every punch anywhere in the company made
+     every open phone re-download it every 25 s at 9–10 am. */
+  var OC_HEAVY = ['getReports', 'getPayout', 'getRawAttendance'];
+  function dropReadCache(view) {
+    var keepHeavy = (view === 'reports' || view === 'payout') ? 0 : 300000;
+    try {
+      Object.keys(localStorage).forEach(function (k) {
+        if (k.indexOf('occ:') !== 0) return;
+        var action = k.split(':')[1];
+        try {
+          var v = JSON.parse(localStorage.getItem(k));
+          if (!v || !v.t) return;
+          if (OC_HEAVY.indexOf(action) >= 0 && Date.now() - v.t < keepHeavy) return;
+          v.t = 0; localStorage.setItem(k, JSON.stringify(v));
+        } catch (e) {}
+      });
+    } catch (e) {}
   }
   async function tick() {
     if (busy || document.hidden || !navigator.onLine) return;
@@ -3832,7 +3897,7 @@ function ocPrefetch(){
     try {
       var r = await window.api('ping', {});
       var v = r && r.v;
-      if (v && lastV && v !== lastV) { dropReadCache(); if (typeof window.go === 'function') window.go(view); }
+      if (v && lastV && v !== lastV) { dropReadCache(view); if (typeof window.go === 'function') window.go(view); }
       if (v) lastV = v;
       if (typeof window.ocBanner === 'function') window.ocBanner(false);
     } catch (e) {} finally { busy = false; }

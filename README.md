@@ -94,6 +94,19 @@ section — cards, team heatmap and the other charts — shows the current
 calendar month by default, or any custom date range (up to 62 days). Every
 figure comes from the attendance rows; nothing is estimated.
 
+**Access.** My Salary is shown to Staff (and to HR / Admin on the payroll);
+Labour and Workers don't get the screen — no salary data is deleted, and HR
+still sees every payslip under Payout. Server-side rule: APPS_SCRIPT_PATCH.md D.
+
+**Speed.** Measured on the live backend, Apps Script takes 2–4 s a call and
+this month's report ~9 s. The app now keeps answers fresh for 1–10 minutes
+(5 for the month report, 90 s on Reports / Payout), refreshes only when the
+25 s change check says the Sheet changed, never re-downloads the heavy report
+just because someone punched, lets saves (punch, leave, approvals) skip the
+request queue, loads the dashboard's two periods in parallel, and drops
+blur effects on phones. Server-side caching of the month report:
+APPS_SCRIPT_PATCH.md E.
+
 **Python.** `python -m oc_attendance` — `check` (data problems), `report` (CSV /
 Excel, formula-injection safe) and `nightly` (GitHub Actions). Its statistics,
 time parsing, distance and rupees-in-words are tested to match the app's

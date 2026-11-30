@@ -105,7 +105,7 @@ class App:
     """One signed-in browser tab talking to a MockBackend."""
 
     def __init__(self, browser, server, email="mis@oakcraft.in", viewport=None, geo=None,
-                 client_time=True, theme=None, block_sw=True):
+                 client_time=True, theme=None, block_sw=True, latency_ms=0):
         self.backend = MockBackend(me_email=email, client_time=client_time)
         self.errors: list[str] = []
         self.offline_api = False
@@ -120,6 +120,13 @@ class App:
         self.ctx.add_init_script("window.__geo=%s;" % json.dumps(geo or {"mode": "ok", "perm": "granted", "fixes": [
             {"lat": 28.7399, "lng": 77.0547, "accuracy": 18}]}))
         self.ctx.add_init_script(FAKE_GEO)
+        if latency_ms:
+            # Apps Script answers take 1-3 s. Delay them inside the page (not in
+            # the test process) so background requests behave like a real network.
+            self.ctx.add_init_script("""(function(){ var of = window.fetch, L = %d;
+              window.fetch = function(u, o){ var p = of.apply(this, arguments);
+                return String(u).indexOf('script.google') >= 0 ? p.then(function(r){ return new Promise(function(res){ setTimeout(function(){ res(r); }, L); }); }) : p; };
+            })();""" % int(latency_ms))
         self.ctx.route("**/*", self._route)
         self.page = self.ctx.new_page()
         self.page.on("pageerror", lambda e: self.errors.append("pageerror: %s @ %s" % (e, (e.stack or "")[:400])))
