@@ -325,6 +325,29 @@ const fmtT = t => { const hm = ocParseHM(t); if(!hm) return '—'; const ap = hm
 const fmtT24 = t => { const hm = ocParseHM(t); return hm ? `${String(hm[0]).padStart(2, '0')}:${String(hm[1]).padStart(2, '0')}` : ''; };
 /* "9:30 AM" or an empty string - for CSV exports, where a dash looks odd. */
 const fmtTx = t => { const hm = ocParseHM(t); return hm ? fmtT(t) : ''; };
+/* Reports: clock time WITH seconds, [h, m, s] (seconds 0 when the source has none). */
+function ocParseHMS(v){
+  if(typeof v === 'number' && v > 0 && v < 1){ var ts = Math.round(v * 86400) % 86400; return [Math.floor(ts / 3600), Math.floor(ts / 60) % 60, ts % 60]; }
+  var hm = ocParseHM(v); if(!hm) return null;
+  var sec = 0;
+  if(v instanceof Date) sec = v.getSeconds();
+  else { var ms = String(v).match(/\d{1,2}:\d{2}:(\d{2})/); if(ms) sec = Math.min(59, Number(ms[1])); }
+  return [hm[0], hm[1], sec];
+}
+const p2 = n => String(n).padStart(2, '0');
+/* "09:38:21 AM" - Reports table and report downloads. */
+const fmtTs = t => { const x = ocParseHMS(t); if(!x) return '—'; return `${p2(((x[0] + 11) % 12) + 1)}:${p2(x[1])}:${p2(x[2])} ${x[0] >= 12 ? 'PM' : 'AM'}`; };
+const fmtTsx = t => ocParseHMS(t) ? fmtTs(t) : '';
+/* Worked time "08:21:47" = Punch Out - Punch In (to the second). Falls back to the
+   backend hours when a time cannot be read; '' while the employee is still in. */
+function ocWorkSecs(r){
+  if(!r || !r.punchOut) return null;
+  var a = ocParseHMS(r.punchIn), b = ocParseHMS(r.punchOut);
+  if(a && b){ var d = (b[0] * 3600 + b[1] * 60 + b[2]) - (a[0] * 3600 + a[1] * 60 + a[2]); if(d < 0) d += 86400; return d; }
+  var h = Number(r.hours); return isFinite(h) && h > 0 ? Math.round(h * 3600) : null;
+}
+const fmtHMS = secs => { secs = Math.max(0, Math.round(secs)); return `${p2(Math.floor(secs / 3600))}:${p2(Math.floor(secs / 60) % 60)}:${p2(secs % 60)}`; };
+const hrsHMS = r => { const sx = ocWorkSecs(r); return sx == null ? (r && r.hoursText || '') : fmtHMS(sx); };
 const fmtD = d => new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});
 const fmtDW = d => new Date(d+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
 /* The LOCAL calendar date. toISOString() is UTC, so in India it named yesterday
@@ -2156,9 +2179,9 @@ function drawReports(){
     <td>${fmtDW(r.date)}</td>
     <td><div class="who"><div class="avatar">${INITIALS(r.name)}</div><div><div>${esc(r.name)}</div><div class="em">#${esc(r.code)}</div></div></div></td>
     <td class="num">${fmtT(r.timing)}</td>
-    <td class="num">${r.punchIn?fmtT(r.punchIn):'—'}</td>
-    <td class="num">${r.punchOut?fmtT(r.punchOut):'—'}</td>
-    <td class="num">${r.hoursText||'—'}</td>
+    <td class="num">${r.punchIn?fmtTs(r.punchIn):'—'}</td>
+    <td class="num">${r.punchOut?fmtTs(r.punchOut):'—'}</td>
+    <td class="num">${hrsHMS(r)||'—'}</td>
     <td>${chip(r.status)}${r.late?' <span class="chip c-late">Late</span>':''}</td>
     <td><div class="proof">${r.photoIn||r.mapIn?`<span class="pf"><b>In</b>${r.photoIn?`<a href="${esc(r.photoIn)}" target="_blank" rel="noopener" title="Punch-in selfie">📷</a>`:''}${r.mapIn?`<a href="${esc(r.mapIn)}" target="_blank" rel="noopener" title="Punch-in location">📍</a>`:''}</span>`:''}${r.photoOut||r.mapOut?`<span class="pf"><b>Out</b>${r.photoOut?`<a href="${esc(r.photoOut)}" target="_blank" rel="noopener" title="Punch-out selfie">📷</a>`:''}${r.mapOut?`<a href="${esc(r.mapOut)}" target="_blank" rel="noopener" title="Punch-out location">📍</a>`:''}</span>`:''}</div></td>
     ${repCanEdit()?`<td>${repEditBtn(r)}</td>`:''}
@@ -2324,9 +2347,9 @@ function ocAttendancePdf(rows, day){
               : (st === 'Present' || st === 'Working') ? [22,110,62] : DIM;
     const vals = [String(i+1), String(r.code||''), String(r.name||''),
                   r.timing ? fmtT(r.timing) : '—',
-                  r.punchIn ? fmtT(r.punchIn) : '—',
-                  r.punchOut ? fmtT(r.punchOut) : '—',
-                  r.hoursText || '—',
+                  r.punchIn ? fmtTs(r.punchIn) : '—',
+                  r.punchOut ? fmtTs(r.punchOut) : '—',
+                  hrsHMS(r) || '—',
                   st + (r.late ? '  (Late)' : '')];
     COLS.forEach(function(c, k){
       doc.setTextColor.apply(doc, k === 7 ? col : INK);
@@ -2398,8 +2421,8 @@ function exportReportsCSV(){
      selected, and the whole team when "All employees" is selected. */
   const rows=[...repRows()].sort((a,b)=> String(a.date)===String(b.date) ? String(a.name).localeCompare(String(b.name)) : String(a.date).localeCompare(String(b.date)));
   if(!rows.length){ toast('Nothing to download for this selection'); return; }
-  const head=['Date','Employee','Code','Shift','Punch In','Punch Out','Hours','Status','Late','Leave Type'];
-  const csv=[head.join(',')].concat(rows.map(r=>[r.date,r.name,r.code,fmtTx(r.timing),fmtTx(r.punchIn)||'',fmtTx(r.punchOut)||'',r.hours??'',r.status,r.late?'Yes':'',r.leaveType||''].map(csvCell).join(','))).join('\n');
+  const head=['Date','Employee','Code','Shift','Punch In','Punch Out','Hours','Status','Late','Leave Type','Hours (decimal)'];
+  const csv=[head.join(',')].concat(rows.map(r=>[r.date,r.name,r.code,fmtTx(r.timing),fmtTsx(r.punchIn),fmtTsx(r.punchOut),hrsHMS(r),r.status,r.late?'Yes':'',r.leaveType||'',r.hours??''].map(csvCell).join(','))).join('\n');
   dl(csv,'attendance_report_'+repFileTag()+'.csv');
 }
 function dl(text,name){
