@@ -3,39 +3,50 @@
 /* ============ OAKCRAFT ATTENDANCE — WARM PREMIUM UI (v2) ============
    Design tokens first. Every screen, chart and component reads these, so the
    whole app re-themes from this one block (light + dark). */
+/* ---- DESIGN TOKENS ------------------------------------------------------
+   The palette is Inventory Management's, so the two apps look like one
+   product: navy neutrals, #155eef blue, #0e9fcb cyan, soft shadows. Values
+   are copied from Inventory_Management/frontend/css/tokens.css; this app's
+   own token names are kept, so every screen re-themes from here and no
+   component CSS had to change.
+   The sidebar stays navy in both modes. Inventory Management turns it white
+   in light mode; matching that means rewriting the sidebar, the nav and the
+   login screen, which is a separate job. -------------------------------- */
 :root{
   color-scheme: light;
   --font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  /* Professional blue — surfaces */
-  --bg:#f2f5fb; --surface:#ffffff; --surface2:#f7f9fd; --surface3:#ecf1f9;
-  --ink:#0f1b2d; --ink2:#34445c; --muted:#64748b;
-  --line:#dde5f0; --hairline:rgba(15,27,45,.075);
-  /* brand: deep navy for the sidebar / hero, royal blue for actions */
-  --brand:#0b1f3a; --brand2:#12305a; --gold:#2563eb; --gold2:#1d4ed8;
-  --accent:#1d4ed8; --accent-soft:rgba(37,99,235,.11); --accent-ring:rgba(37,99,235,.28);
-  --sky:#38bdf8; --cyan:#06b6d4; --indigo:#4f46e5;
-  /* status colours — complementary to the blue */
-  --blue:#3b82f6; --aqua:#0d9488; --yellow:#d97706; --red:#dc2626; --violet:#7c3aed; --orange:#ea580c;
-  --good:#16a34a; --warn:#f59e0b; --serious:#ea580c; --crit:#dc2626; --goodtext:#15803d;
-  --shadow:0 1px 2px rgba(15,27,45,.04),0 1px 1px rgba(15,27,45,.03),0 10px 28px -16px rgba(15,40,80,.18);
-  --shadow-md:0 2px 4px rgba(15,27,45,.04),0 16px 36px -18px rgba(15,40,80,.26);
-  --shadow-lg:0 30px 70px -24px rgba(15,40,80,.40);
-  --r:16px; --r-sm:10px; --sbw:252px;
+  /* surfaces */
+  --bg:#f6f9fe; --surface:#ffffff; --surface2:#fafbfe; --surface3:#eef3fb;
+  --ink:#07152f; --ink2:#4c5769; --muted:#667085;
+  --line:#d5dde8; --hairline:rgba(7,21,47,.075);
+  /* brand: navy shell, blue actions */
+  --brand:#0d1526; --brand2:#111a2b; --gold:#155eef; --gold2:#1253d2;
+  --accent:#155eef; --accent-soft:color-mix(in srgb,#155eef 10%,transparent); --accent-ring:color-mix(in srgb,#155eef 22%,transparent);
+  --sky:#0e9fcb; --cyan:#0e9fcb; --indigo:#155eef;
+  /* status */
+  --blue:#155eef; --aqua:#0e9fcb; --yellow:#b45309; --red:#c62828; --violet:#7c3aed; --orange:#b45309;
+  --good:#15803d; --warn:#b45309; --serious:#b45309; --crit:#c62828; --goodtext:#15803d;
+  --shadow:0 1px 2px rgba(7,21,47,.06);
+  --shadow-md:0 4px 14px rgba(7,21,47,.08);
+  --shadow-lg:0 12px 32px rgba(7,21,47,.12);
+  --r:14px; --r-sm:10px; --sbw:252px;
   --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
 }
 /* ===== DARK THEME (toggled via data-theme="dark" on <html>) ===== */
 :root[data-theme="dark"]{
   color-scheme: dark;
-  --bg:#08111f; --surface:#0f1a2c; --surface2:#0c1626; --surface3:#142238;
-  --ink:#e8eef8; --ink2:#b4c2d8; --muted:#8597b2;
-  --line:#1c2b44; --hairline:rgba(190,215,255,.08);
-  --brand:#050d1a; --brand2:#12305a;
-  --accent:#60a5fa; --accent-soft:rgba(96,165,250,.13); --accent-ring:rgba(96,165,250,.35);
-  --blue:#60a5fa; --aqua:#2dd4bf; --yellow:#fbbf24; --red:#f87171; --violet:#a78bfa; --orange:#fb923c;
-  --good:#22c55e; --warn:#fbbf24; --serious:#fb923c; --crit:#f87171; --goodtext:#4ade80;
-  --shadow:0 1px 2px rgba(0,0,0,.45),0 12px 30px -16px rgba(0,0,0,.7);
-  --shadow-md:0 2px 4px rgba(0,0,0,.4),0 18px 40px -18px rgba(0,0,0,.75);
-  --shadow-lg:0 30px 70px -24px rgba(0,0,0,.85);
+  --bg:#0b1220; --surface:#111a2b; --surface2:#0f1828; --surface3:#17223a;
+  --ink:#eef2f8; --ink2:#b0b6bf; --muted:#98a2b3;
+  --line:rgba(148,163,184,.16); --hairline:rgba(148,163,184,.10);
+  --brand:#0d1526; --brand2:#111a2b;
+  --accent:#1570ef; --accent-soft:color-mix(in srgb,#1570ef 12%,transparent); --accent-ring:color-mix(in srgb,#1570ef 24%,transparent);
+  --gold:#1570ef; --gold2:#3f8af2;
+  --blue:#1570ef; --aqua:#20c5f5; --sky:#20c5f5; --cyan:#20c5f5; --violet:#a78bfa;
+  --yellow:#f79009; --red:#f04438; --orange:#f79009;
+  --good:#17b26a; --warn:#f79009; --serious:#f79009; --crit:#f04438; --goodtext:#17b26a;
+  --shadow:0 1px 2px rgba(0,0,0,.40);
+  --shadow-md:0 4px 14px rgba(0,0,0,.46);
+  --shadow-lg:0 12px 32px rgba(0,0,0,.55);
 }
 *{margin:0;padding:0;box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
