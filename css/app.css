@@ -868,3 +868,20 @@ html.show-intro body{overflow:hidden}
   .modal-bg,.cp-bg{background:rgba(8,17,31,.62)}
 }
 #dbAna .dgrid>.card{content-visibility:auto;contain-intrinsic-size:auto 360px}
+
+/* ---- Employees: the name is the way in ----------------------------------
+   The row used to carry an Edit button; the details now open on a tap and
+   Edit sits inside them. Keyboard users get the same thing: the name is a
+   real button (role + tabindex) with a visible focus ring. */
+.who-tap{cursor:pointer;border-radius:8px;padding:2px 4px;margin:-2px -4px}
+.who-tap:hover,.who-tap:focus-visible{background:var(--surface2)}
+.who-tap:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.who-tap .who-name{font-weight:650}
+.who-tap:hover .who-name{text-decoration:underline}
+.kvlist{border:1px solid var(--hairline);border-radius:10px;overflow:hidden;margin-top:12px}
+.kvrow{display:flex;gap:12px;padding:9px 12px;border-bottom:1px solid var(--hairline)}
+.kvrow:last-child{border-bottom:0}
+.kvrow:nth-child(odd){background:var(--surface2)}
+.kvk{flex:0 0 42%;color:var(--muted);font-size:13px}
+.kvv{flex:1;font-size:14px;font-weight:500;word-break:break-word}
+@media (max-width:560px){.kvrow{flex-direction:column;gap:2px}.kvk{flex:none}}

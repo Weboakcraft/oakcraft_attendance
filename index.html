@@ -2600,14 +2600,46 @@ function addFromRequest(r){ userModal({ name:r.name||'', email:r.email, status:'
 function drawUsers(q){
   q=(q||'').toLowerCase();
   const users=(S.cache.users||[]).filter(u=>!q||u.name.toLowerCase().includes(q)||u.email.includes(q)||String(u.code).includes(q));
-  $('#usersTable').innerHTML=`<thead><tr><th>Employee</th><th>Code</th><th>Shift</th><th>Type</th><th>Role</th><th>Department</th><th>Week Off</th><th>Status</th><th></th></tr></thead>
+  $('#usersTable').innerHTML=`<thead><tr><th>Employee</th><th>Code</th><th>Shift</th><th>Type</th><th>Role</th><th>Department</th><th>Week Off</th><th>Status</th></tr></thead>
   <tbody>${users.map(u=>`<tr>
-    <td><div class="who"><div class="avatar">${INITIALS(u.name)}</div><div><div>${esc(u.name)}</div><div class="em">${esc(u.email)}</div></div></div></td>
+    <td><div class="who who-tap" role="button" tabindex="0" title="Tap the name for full details"
+      onclick="userDetail(${jsArg(u)})"
+      onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();userDetail(${jsArg(u)});}"><div class="avatar">${INITIALS(u.name)}</div><div><div class="who-name">${esc(u.name)}</div><div class="em">${esc(u.email)}</div></div></div></td>
     <td class="num">#${esc(u.code)}</td><td class="num">${fmtT(u.timing)}</td><td>${esc(u.type)}</td>
     <td>${esc(u.role)}</td><td>${esc(u.department||'—')}</td><td>${esc(u.weekOffDay)}</td>
     <td><span class="chip ${String(u.status).toLowerCase()==='active'?'c-approved':'c-rejected'}">${esc(u.status)}</span></td>
-    <td><button class="btn btn-o btn-sm" onclick="userModal(${jsArg(u)})">Edit</button></td></tr>`).join('')}</tbody>`;
+    </tr>`).join('')}</tbody>`;
 }
+/* Tap a name, read everything; Edit lives inside, not on the row.
+   Asked for by Ankush. The row's Edit button was the only way to see
+   designation, salary or week off, so people opened an editable form just to
+   read a value - one stray keystroke away from changing it. This view is
+   read-only; nothing here writes. */
+function userDetail(u){
+  u = u || {};
+  const dash = v => (v !== null && v !== undefined && String(v).trim() !== '') ? esc(String(v)) : '\u2014';
+  const row = (k, v) => `<div class="kvrow"><div class="kvk">${k}</div><div class="kvv">${v}</div></div>`;
+  const active = String(u.status).toLowerCase() === 'active';
+  /* Salary is already on the edit form, and this screen is HR / Admin only,
+     so nobody sees a figure here they could not see before. */
+  const salary = u.basicSalary ? '\u20b9' + Number(u.basicSalary).toLocaleString('en-IN') + ' / month' : '\u2014';
+  modal(`<h3>${esc(u.name || 'Employee')}</h3>
+  <div class="msub">${esc(u.email || '')}</div>
+  <div class="kvlist">
+    ${row('Employee Code', u.code ? '#' + esc(String(u.code)) : '\u2014')}
+    ${row('Status', `<span class="chip ${active ? 'c-approved' : 'c-rejected'}">${dash(u.status)}</span>`)}
+    ${row('Shift Start', dash(fmtT(u.timing)))}
+    ${row('Week Off', dash(u.weekOffDay))}
+    ${row('Employee Type', dash(u.type))}
+    ${row('Role', dash(u.role))}
+    ${row('Department', dash(u.department))}
+    ${row('Designation', dash(u.designation))}
+    ${row('Basic Salary', salary)}
+  </div>
+  <div class="modal-foot"><button class="btn btn-o" onclick="closeModal()">Close</button>
+  <button class="btn btn-p" onclick="userModal(${jsArg(u)})">Edit</button></div>`);
+}
+
 /* Who may set the Role field, and on whom.
      Admin  - any role, on anyone except themselves (so an Admin can never lock
               the company out by demoting the last Admin by mistake)
