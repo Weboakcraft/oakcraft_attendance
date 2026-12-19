@@ -2615,6 +2615,234 @@ function drawUsers(q){
    designation, salary or week off, so people opened an editable form just to
    read a value - one stray keystroke away from changing it. This view is
    read-only; nothing here writes. */
+/* ================= EMPLOYEE PAYMENT DETAILS =================
+   Where an employee is paid: bank account, UPI QR, or both. Four people may
+   see or change them - MIS, Accounts, Vishu and HR. The backend checks the
+   same four and keeps the rows in their own PayDetails tab, so this list only
+   decides what is drawn; it is not the lock. */
+const OC_PAY_VIEWERS = ['mis@oakcraft.in','accounts@oakcraft.in','vishu@oakcraft.in','hroakcraftfurniture@gmail.com'];
+function ocCanSeePay(){
+  return OC_PAY_VIEWERS.indexOf(String((S.profile && S.profile.email) || '').trim().toLowerCase()) >= 0;
+}
+/* Banks that actually take deposits in India today: the 12 public sector, the
+   private banks, the small finance and payments banks, the foreign branches
+   people here bank with, and a few co-operatives. Banks that have merged or
+   closed are left out on purpose - Paytm Payments Bank stopped taking deposits
+   in 2024, Fincare went into AU, Lakshmi Vilas into DBS - so nobody picks a
+   name no payment can reach. Anything missing goes in under "Other". */
+const OC_BANKS = ['State Bank of India','Punjab National Bank','Bank of Baroda','Canara Bank','Union Bank of India','Bank of India','Indian Bank','Central Bank of India','Indian Overseas Bank','UCO Bank','Bank of Maharashtra','Punjab & Sind Bank',
+'HDFC Bank','ICICI Bank','Axis Bank','Kotak Mahindra Bank','IndusInd Bank','Yes Bank','IDFC FIRST Bank','IDBI Bank','Federal Bank','South Indian Bank','Karnataka Bank','Karur Vysya Bank','City Union Bank','Tamilnad Mercantile Bank','RBL Bank','Bandhan Bank','DCB Bank','CSB Bank','Dhanlaxmi Bank','Jammu & Kashmir Bank','Nainital Bank',
+'AU Small Finance Bank','Equitas Small Finance Bank','Ujjivan Small Finance Bank','Jana Small Finance Bank','Suryoday Small Finance Bank','ESAF Small Finance Bank','Utkarsh Small Finance Bank','Capital Small Finance Bank','North East Small Finance Bank','Shivalik Small Finance Bank','Unity Small Finance Bank','Slice Small Finance Bank',
+'Airtel Payments Bank','India Post Payments Bank','Fino Payments Bank','Jio Payments Bank',
+'Citibank','HSBC','Standard Chartered Bank','Deutsche Bank','DBS Bank India','Barclays Bank',
+'Delhi State Cooperative Bank','Saraswat Co-operative Bank','Cosmos Co-operative Bank','Abhyudaya Co-operative Bank','TJSB Sahakari Bank'];
+
+var OC_QR = '';        /* the QR sitting in the form right now, as a data URL */
+var OC_QR_WHO = '';    /* whose it is, for the full-size view */
+
+/* A sheet cell holds 50,000 characters, so the picture has to come in under
+   that with room to spare. Shrink biggest-first and stay on PNG while it fits,
+   because a QR stays sharpest that way; only then fall back to JPEG. */
+function ocQrShrink(file){
+  return new Promise(function(resolve, reject){
+    var rd = new FileReader();
+    rd.onerror = function(){ reject(new Error('That file could not be read.')); };
+    rd.onload = function(){
+      var img = new Image();
+      img.onerror = function(){ reject(new Error('That file is not an image.')); };
+      img.onload = function(){
+        var tries = [[900,'png',1],[760,'png',1],[640,'png',1],[640,'jpeg',.92],[560,'jpeg',.86],[480,'jpeg',.8],[400,'jpeg',.72]];
+        for(var i=0;i<tries.length;i++){
+          var side=tries[i][0], kind=tries[i][1], q=tries[i][2];
+          var sc = Math.min(1, side / Math.max(img.width, img.height));
+          var w = Math.max(1, Math.round(img.width * sc)), h = Math.max(1, Math.round(img.height * sc));
+          var c = document.createElement('canvas'); c.width=w; c.height=h;
+          var ctx = c.getContext('2d');
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,w,h);   /* a QR needs its white quiet zone */
+          ctx.drawImage(img, 0, 0, w, h);
+          var url = c.toDataURL('image/'+kind, q);
+          if(url.length <= 42000) return resolve(url);
+        }
+        reject(new Error('That picture is too detailed to store. Upload the QR itself rather than a full screenshot.'));
+      };
+      img.src = rd.result;
+    };
+    rd.readAsDataURL(file);
+  });
+}
+
+/* The full-size view sits in its own overlay, not in the shared modal, so
+   opening it from the edit form cannot throw away what has been typed. */
+function ocQrView(src, who){
+  if(!src) return;
+  var bg = document.getElementById('qrView');
+  if(!bg){
+    bg = document.createElement('div'); bg.id = 'qrView';
+    document.body.appendChild(bg);
+    bg.addEventListener('click', function(e){ if(e.target === bg) ocQrClose(); });
+  }
+  bg.innerHTML = '<div class="qrv-card" role="dialog" aria-label="UPI QR code">'
+    + '<div class="qrv-top">' + esc(who || 'UPI QR') + '</div>'
+    + '<img class="qrv-img" alt="UPI QR code" src="' + esc(src) + '">'
+    + '<div class="qrv-hint">Point any UPI app at this code</div>'
+    + '<button type="button" class="btn btn-o" onclick="ocQrClose()">Close</button></div>';
+  bg.classList.add('open');
+  /* Capture phase, so Escape closes this picture and never reaches the
+     handler that would close the form underneath it. */
+  document.addEventListener('keydown', ocQrEsc, true);
+}
+function ocQrEsc(e){ if(e.key === 'Escape'){ e.stopPropagation(); ocQrClose(); } }
+function ocQrClose(){
+  var bg = document.getElementById('qrView');
+  if(bg) bg.classList.remove('open');
+  document.removeEventListener('keydown', ocQrEsc, true);
+}
+
+function ocPayEditHtml(){
+  var banks = OC_BANKS.map(function(b){ return '<option value="'+esc(b)+'">'+esc(b)+'</option>'; }).join('');
+  return '<div class="paybox" id="payBox">'
+    + '<div class="payhead">Payment Details<span class="paywho">MIS, Accounts, Vishu and HR only</span></div>'
+    + '<div class="payseg">'
+    +   '<label class="payopt"><input type="radio" name="uPayMode" value="Bank" onchange="ocPayToggle()"><span>Bank Account</span></label>'
+    +   '<label class="payopt"><input type="radio" name="uPayMode" value="UPI" onchange="ocPayToggle()"><span>UPI</span></label>'
+    +   '<label class="payopt"><input type="radio" name="uPayMode" value="Both" onchange="ocPayToggle()"><span>Both</span></label>'
+    + '</div>'
+    + '<div class="payhint" id="payHint">Tick one to open the fields.</div>'
+    + '<div class="payblk" id="payBank" hidden>'
+    +   '<label>Bank Name</label>'
+    +   '<select id="uBankName" onchange="ocPayBankOther()"><option value="">- select bank -</option>' + banks + '<option value="Other">Other (type below)</option></select>'
+    +   '<input id="uBankOther" placeholder="Bank name" hidden>'
+    +   '<div class="grid g2"><div><label>Bank Account Number</label><input id="uAcc" inputmode="numeric" autocomplete="off" placeholder="9 to 18 digits"></div>'
+    +   '<div><label>IFSC Code</label><input id="uIfsc" autocomplete="off" placeholder="e.g. HDFC0001234" style="text-transform:uppercase"></div></div>'
+    + '</div>'
+    + '<div class="payblk" id="payUpi" hidden><label>UPI QR Code</label><div id="qrSlot"></div>'
+    +   '<input type="file" id="uQrFile" accept="image/*" hidden onchange="ocQrPick(this)"></div>'
+    + '<div class="paystate" id="payState"></div></div>';
+}
+function ocPayMode(){
+  var sel = document.querySelector('input[name="uPayMode"]:checked');
+  return sel ? sel.value : '';
+}
+function ocPayToggle(){
+  var m = ocPayMode();
+  var bank = document.getElementById('payBank'), upi = document.getElementById('payUpi'), hint = document.getElementById('payHint');
+  if(bank) bank.hidden = !(m === 'Bank' || m === 'Both');
+  if(upi)  upi.hidden  = !(m === 'UPI'  || m === 'Both');
+  if(hint) hint.hidden = !!m;
+  if(!upi || !upi.hidden) ocQrSlot();
+}
+function ocPayBankOther(){
+  var sel = document.getElementById('uBankName'), other = document.getElementById('uBankOther');
+  if(!sel || !other) return;
+  other.hidden = sel.value !== 'Other';
+  if(!other.hidden) other.focus();
+}
+function ocQrSlot(){
+  var el = document.getElementById('qrSlot'); if(!el) return;
+  if(OC_QR){
+    el.innerHTML = '<div class="qrrow"><img class="qrthumb" src="' + esc(OC_QR) + '" alt="UPI QR code" title="Tap to see it full size" onclick="ocQrView(OC_QR, OC_QR_WHO)">'
+      + '<div class="qrcta"><button type="button" class="btn btn-o btn-sm" onclick="ocQrView(OC_QR, OC_QR_WHO)">View</button>'
+      + '<button type="button" class="btn btn-o btn-sm" onclick="ocQrFile()">Change</button>'
+      + '<button type="button" class="btn btn-o btn-sm" onclick="ocQrDrop()">Remove</button></div></div>';
+  }else{
+    el.innerHTML = '<button type="button" class="qrdrop" onclick="ocQrFile()"><b>+ Upload QR code</b><span>PNG or JPG - saved with the employee</span></button>';
+  }
+}
+function ocQrFile(){ var f = document.getElementById('uQrFile'); if(f) f.click(); }
+function ocQrDrop(){ OC_QR = ''; ocQrSlot(); toast('QR removed - press Save to make it stick', 'ok'); }
+async function ocQrPick(inp){
+  var f = inp.files && inp.files[0];
+  inp.value = '';
+  if(!f) return;
+  if(!/^image\//.test(f.type || '')){ toast('Please choose an image file.', 'err'); return; }
+  var slot = document.getElementById('qrSlot');
+  if(slot) slot.innerHTML = '<div class="payhint">Preparing the image...</div>';
+  try{ OC_QR = await ocQrShrink(f); }
+  catch(e){ toast(e.message, 'err'); }
+  ocQrSlot();
+}
+
+/* Reads the form. Throws with a plain sentence when something is missing, so
+   nothing half-entered is sent and called a save. */
+function ocPayRead(){
+  if(!ocCanSeePay()) return null;
+  if(!document.getElementById('payBox')) return null;
+  var mode = ocPayMode();
+  var sel = document.getElementById('uBankName');
+  var picked = sel ? sel.value : '';
+  var bankName = picked === 'Other' ? String((document.getElementById('uBankOther') || {}).value || '').trim() : picked;
+  var acc  = String((document.getElementById('uAcc')  || {}).value || '').replace(/[\s-]/g, '');
+  var ifsc = String((document.getElementById('uIfsc') || {}).value || '').trim().toUpperCase();
+  if(mode === 'Bank' || mode === 'Both'){
+    if(!bankName) throw new Error('Choose the bank name.');
+    if(!/^\d{9,18}$/.test(acc)) throw new Error('Bank account number must be 9 to 18 digits.');
+    if(!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) throw new Error('That IFSC does not look right - four letters, a zero, then six characters, like HDFC0001234.');
+  }
+  if(mode === 'UPI' || mode === 'Both'){
+    if(!OC_QR) throw new Error('Upload the UPI QR code, or pick Bank Account instead.');
+  }
+  /* Everything typed is sent, whichever mode is ticked: switching to Bank for a
+     month must not quietly wipe a QR somebody uploaded. */
+  return { payMode: mode, bankName: bankName, bankAccount: acc, ifsc: ifsc, upiQr: OC_QR };
+}
+
+function ocPayErr(e){
+  var m = String((e && e.message) || e || '');
+  if(/unknown action|not a function|no such action/i.test(m))
+    return 'Payment details need part F of APPS_SCRIPT_PATCH.md pasted into the Apps Script, then a new deployment.';
+  return m;
+}
+
+/* Pulls the saved details. They live in their own tab and never travel with
+   getUsers, so nobody outside the four ever receives them. */
+async function ocPayLoad(email, where){
+  if(!ocCanSeePay()) return;
+  OC_QR = ''; OC_QR_WHO = email || '';
+  var state = document.getElementById(where === 'view' ? 'payView' : 'payState');
+  if(!email){ if(where !== 'view' && state) state.textContent = ''; else if(state) state.innerHTML = ''; return; }
+  if(state) state.innerHTML = '<div class="payhint">Loading payment details...</div>';
+  var d;
+  try{ d = await api('getPayDetails', { email: String(email).trim().toLowerCase() }, { fresh: true }); }
+  catch(e){
+    if(state) state.innerHTML = '<div class="payerr">' + esc(ocPayErr(e)) + '</div>';
+    return;
+  }
+  d = d || {};
+  OC_QR = d.upiQr || '';
+  if(where === 'view') return ocPayView(d);
+  if(state) state.innerHTML = '';
+  var r = document.querySelector('input[name="uPayMode"][value="' + (d.payMode || '') + '"]');
+  if(r) r.checked = true;
+  var sel = document.getElementById('uBankName'), other = document.getElementById('uBankOther');
+  if(sel && d.bankName){
+    if(OC_BANKS.indexOf(d.bankName) >= 0){ sel.value = d.bankName; }
+    else { sel.value = 'Other'; if(other){ other.value = d.bankName; other.hidden = false; } }
+  }
+  var acc = document.getElementById('uAcc'), ifsc = document.getElementById('uIfsc');
+  if(acc)  acc.value  = d.bankAccount || '';
+  if(ifsc) ifsc.value = d.ifsc || '';
+  ocPayToggle();
+}
+
+function ocPayView(d){
+  var el = document.getElementById('payView'); if(!el) return;
+  var dash = function(v){ return (v !== null && v !== undefined && String(v).trim() !== '') ? esc(String(v)) : '\u2014'; };
+  var row = function(k, v){ return '<div class="kvrow"><div class="kvk">' + k + '</div><div class="kvv">' + v + '</div></div>'; };
+  if(!d.payMode && !d.bankName && !d.bankAccount && !d.upiQr){
+    el.innerHTML = row('Payment Details', '<span class="em">Not set yet \u2014 add it from Edit</span>');
+    return;
+  }
+  var qr = d.upiQr
+    ? '<img class="qrthumb sm" src="' + esc(d.upiQr) + '" alt="UPI QR code" title="Tap to see it full size" onclick="ocQrView(OC_QR, OC_QR_WHO)">'
+    : '\u2014';
+  var h = row('Pay Mode', dash(d.payMode));
+  if(d.payMode !== 'UPI'){
+    h += row('Bank Name', dash(d.bankName)) + row('Account Number', dash(d.bankAccount)) + row('IFSC Code', dash(d.ifsc));
+  }
+  if(d.payMode !== 'Bank'){ h += row('UPI QR', qr); }
+  el.innerHTML = h;
+}
+
 function userDetail(u){
   u = u || {};
   const dash = v => (v !== null && v !== undefined && String(v).trim() !== '') ? esc(String(v)) : '\u2014';
@@ -2636,8 +2864,10 @@ function userDetail(u){
     ${row('Designation', dash(u.designation))}
     ${row('Basic Salary', salary)}
   </div>
+  ${ocCanSeePay() ? '<div class="kvlist paylist" id="payView"></div>' : ''}
   <div class="modal-foot"><button class="btn btn-o" onclick="closeModal()">Close</button>
   <button class="btn btn-p" onclick="userModal(${jsArg(u)})">Edit</button></div>`);
+  if(ocCanSeePay()) ocPayLoad(u.email, 'view');
 }
 
 /* Who may set the Role field, and on whom.
@@ -2663,8 +2893,10 @@ function userModal(u){
   <div><label>Designation</label><input id="uDesig" value="${esc(u.designation||'')}"></div></div>
   <div class="grid g2"><div><label>Basic Salary (₹/month)</label><input type="number" id="uSalary" value="${u.basicSalary||''}"></div>
   <div><label>Status ${self?'<span style="font-weight:400;color:var(--muted)">— you cannot deactivate yourself</span>':''}</label><select id="uStatus" ${self?'disabled':''}><option ${u.status==='Active'?'selected':''}>Active</option><option ${u.status==='Inactive'?'selected':''}>Inactive</option></select></div></div>
+  ${ocCanSeePay() ? ocPayEditHtml() : ''}
   <div class="modal-foot"><button class="btn btn-o" onclick="closeModal()">Cancel</button>
   <button class="btn btn-p" onclick="saveUser(this, ${jsArg(u.email||'')})">Save</button></div>`);
+  if(ocCanSeePay()){ ocPayToggle(); ocPayLoad(u.email, 'edit'); }
 }
 
 /* ================= BULK IMPORT (Excel / CSV) ================= */
@@ -2790,7 +3022,22 @@ async function saveUser(btn, editingEmail){
     const target={email:editingEmail||p.email};
     if(ocCanSetRole(target)) p.role=$('#uRole').value;
     if(!ocIsSelf(target)) p.status=$('#uStatus').value;
+    /* Read the payment fields before anything is sent, so a half-filled bank
+       account stops the save instead of landing in the sheet. */
+    let pay=null;
+    try{ pay = ocPayRead(); }
+    catch(ve){ toast(ve.message,'err'); btn.disabled=false; btn.textContent='Save'; return; }
     await api('saveUser',p);
+    if(pay && (pay.payMode || pay.bankAccount || pay.upiQr)){
+      const payEmail = String(editingEmail || p.email || '').trim().toLowerCase();
+      try{ await api('savePayDetails', Object.assign({email:payEmail}, pay)); }
+      catch(pe){
+        /* The employee is saved and the payment row is not. Say exactly that,
+           and leave the form open so the details are not lost. */
+        toast('Employee saved, but the payment details were not: '+ocPayErr(pe),'err');
+        btn.disabled=false; btn.textContent='Save'; renderUsers(); return;
+      }
+    }
     closeModal(); toast('Employee saved ✅','ok'); renderUsers();
   }catch(e){ toast(e.message,'err'); btn.disabled=false; btn.textContent='Save'; }
 }

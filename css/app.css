@@ -896,3 +896,38 @@ html.show-intro body{overflow:hidden}
 .kvk{flex:0 0 42%;color:var(--muted);font-size:13px}
 .kvv{flex:1;font-size:14px;font-weight:500;word-break:break-word}
 @media (max-width:560px){.kvrow{flex-direction:column;gap:2px}.kvk{flex:none}}
+
+/* ---------- EMPLOYEE PAYMENT DETAILS (bank / UPI) ----------
+   Four people see this block at all; it is boxed and labelled so it never
+   reads as part of the ordinary employee fields. */
+.paybox{margin-top:18px;padding:14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface2)}
+.payhead{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:800;letter-spacing:.02em;color:var(--ink)}
+.payhead .paywho{font-size:11.5px;font-weight:600;color:var(--muted);letter-spacing:0}
+.payseg{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}
+.payopt{display:inline-flex;align-items:center;gap:7px;margin:0;padding:8px 13px;border:1px solid var(--line);border-radius:var(--r-pill,999px);background:var(--surface);cursor:pointer;font-size:13px;font-weight:600;color:var(--ink2);transition:border-color var(--t-fast,.12s ease),background var(--t-fast,.12s ease),color var(--t-fast,.12s ease)}
+.payopt input{width:auto;margin:0;padding:0;accent-color:var(--accent)}
+.payopt:hover{border-color:var(--accent)}
+.payopt:has(input:checked){border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.payopt:focus-within{box-shadow:0 0 0 3.5px var(--accent-ring)}
+.payhint{margin-top:10px;font-size:12.5px;color:var(--muted)}
+.payerr{margin-top:10px;font-size:12.5px;color:var(--crit);font-weight:600}
+.paystate:empty{display:none}
+.payblk{margin-top:6px}
+.payblk[hidden]{display:none}
+.paylist{margin-top:14px;padding-top:4px;border-top:1px solid var(--line)}
+/* QR: thumbnail in the form, and the full-size view it opens */
+.qrdrop{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;padding:18px;border:1.5px dashed var(--line);border-radius:var(--r-sm);background:var(--surface);color:var(--ink2);font-size:13px;transition:border-color var(--t-fast,.12s ease),background var(--t-fast,.12s ease)}
+.qrdrop:hover{border-color:var(--accent);background:var(--accent-soft)}
+.qrdrop span{font-size:11.5px;color:var(--muted);font-weight:500}
+.qrrow{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.qrthumb{width:92px;height:92px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:10px;padding:5px;cursor:zoom-in}
+.qrthumb.sm{width:62px;height:62px}
+.qrcta{display:flex;gap:7px;flex-wrap:wrap}
+#qrView{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;padding:22px;background:rgba(7,21,47,.72);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+#qrView.open{display:flex;animation:fadeIn .18s ease}
+.qrv-card{background:var(--surface);border-radius:var(--r);padding:20px;max-width:min(94vw,420px);text-align:center;box-shadow:var(--shadow-lg)}
+.qrv-top{font-size:14px;font-weight:700;color:var(--ink);margin-bottom:12px;word-break:break-all}
+/* White behind the code and a quiet zone around it, or phones will not read it */
+.qrv-img{display:block;width:100%;max-width:340px;max-height:60vh;object-fit:contain;margin:0 auto;background:#fff;border-radius:10px;padding:14px}
+.qrv-hint{margin:12px 0 14px;font-size:12.5px;color:var(--muted)}
+@media (max-width:560px){ .qrrow{gap:10px} .payseg{gap:6px} .payopt{padding:7px 11px} }

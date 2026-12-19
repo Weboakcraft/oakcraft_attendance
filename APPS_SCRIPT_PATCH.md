@@ -18,6 +18,7 @@ protection. Paste them into `Code.gs`, then **Deploy → Manage deployments → 
 | B — strict punch security | the 100 m / ±50 m and live-face rules enforced on the server too | nobody can bypass the app |
 | C — Python nightly audit | the GitHub Actions job can read the month and write a `PY_Audit` tab | the Python reports and checks |
 | D — My Salary for Staff only | the server refuses `getMyPayout` for Labour / Worker employees | the app hides it already; this closes direct calls |
+| F — employee payment details (bank / UPI) | the Employees screen can store and show a bank account and a UPI QR, for four people only | paying salaries |
 | E — faster reports | this month's report is computed once a minute instead of on every request (~9 s each) | speed for everyone |
 
 > Turn on part A as a whole: the `caps.clientTime` flag in step 1 tells the app
@@ -368,3 +369,137 @@ else's rows. (Paste your `Code.gs` and this can be wired in for you.)
 
 Clear the cache straight after a punch or an edit so the change appears at once:
 `CacheService.getScriptCache().remove('rep_' + month + '_n');`
+
+---
+
+# Part F — employee payment details (bank / UPI)
+
+The Employees screen can hold where each person is paid: a bank account, a UPI
+QR code, or both. **Until this part is pasted the fields show an error instead
+of saving** — the app never pretends a save worked.
+
+Four people may see or change them:
+
+```
+mis@oakcraft.in · Accounts@oakcraft.in · vishu@oakcraft.in · hroakcraftfurniture@gmail.com
+```
+
+The app hides the block from everyone else, but that is only the screen. The
+check below is the real one, and it is what stops a fifth person calling
+`getPayDetails` straight from a console and reading everybody's bank account.
+
+The rows live in **their own `PayDetails` tab**, created on the first save. No
+existing sheet, tab or column is touched, and the details never travel with
+`getUsers`, so they cannot reach a screen that is not allowed to show them.
+
+## 1 — Two lines in the router
+
+Where your `doPost` already dispatches on `action` — **after** the Google
+sign-in check, so the signed-in email is known — add:
+
+```js
+if (action === 'getPayDetails')  return ocJson(ocPayGet_(email, payload));
+if (action === 'savePayDetails') return ocJson(ocPaySave_(email, payload));
+```
+
+`email` is whatever variable your router already holds the **verified** e-mail
+in, and `payload` is the object the app sent. Do not take the e-mail from the
+payload: that is the one thing an attacker controls. `ocJson` is the helper
+from part C — if your script returns JSON its own way, use that instead.
+
+## 2 — The functions
+
+```js
+/* ---------- Employee payment details ---------- */
+var OC_PAY_VIEWERS = ['mis@oakcraft.in', 'accounts@oakcraft.in', 'vishu@oakcraft.in', 'hroakcraftfurniture@gmail.com'];
+var OC_PAY_TAB  = 'PayDetails';
+var OC_PAY_HEAD = ['Email', 'Pay Mode', 'Bank Name', 'Bank Account Number', 'IFSC Code', 'UPI QR', 'Updated At', 'Updated By'];
+
+function ocPayMay_(who) {
+  return OC_PAY_VIEWERS.indexOf(String(who || '').trim().toLowerCase()) >= 0;
+}
+
+function ocPaySheet_() {
+  var ss = SpreadsheetApp.getActive();
+  var sh = ss.getSheetByName(OC_PAY_TAB);
+  if (!sh) sh = ss.insertSheet(OC_PAY_TAB);
+  if (sh.getLastRow() === 0) { sh.appendRow(OC_PAY_HEAD); sh.setFrozenRows(1); }
+  return sh;
+}
+
+function ocPayRow_(sh, email) {
+  email = String(email || '').trim().toLowerCase();
+  var last = sh.getLastRow();
+  if (last < 2) return 0;
+  var col = sh.getRange(2, 1, last - 1, 1).getValues();
+  for (var i = 0; i < col.length; i++) {
+    if (String(col[i][0] || '').trim().toLowerCase() === email) return i + 2;
+  }
+  return 0;
+}
+
+function ocPayGet_(who, p) {
+  if (!ocPayMay_(who)) return { ok: false, error: 'You are not allowed to see payment details' };
+  var sh = ocPaySheet_();
+  var r = ocPayRow_(sh, p && p.email);
+  if (!r) return { ok: true, data: {} };
+  var v = sh.getRange(r, 1, 1, OC_PAY_HEAD.length).getValues()[0];
+  return { ok: true, data: {
+    email: v[0], payMode: v[1], bankName: v[2],
+    bankAccount: String(v[3] || ''),   // text, so a leading zero survives
+    ifsc: v[4], upiQr: v[5], updatedAt: v[6], updatedBy: v[7]
+  } };
+}
+
+function ocPaySave_(who, p) {
+  if (!ocPayMay_(who)) return { ok: false, error: 'You are not allowed to change payment details' };
+  p = p || {};
+  var email = String(p.email || '').trim().toLowerCase();
+  if (!email) return { ok: false, error: 'No employee e-mail was sent' };
+
+  var mode = String(p.payMode || '').trim();
+  if (['', 'Bank', 'UPI', 'Both'].indexOf(mode) < 0) return { ok: false, error: 'Pay mode must be Bank, UPI or Both' };
+
+  var acc  = String(p.bankAccount || '').replace(/[\s-]/g, '');
+  var ifsc = String(p.ifsc || '').trim().toUpperCase();
+  var qr   = String(p.upiQr || '');
+
+  /* The same checks the form makes. A call that skips the form gets them too. */
+  if (mode === 'Bank' || mode === 'Both') {
+    if (!String(p.bankName || '').trim()) return { ok: false, error: 'Bank name is missing' };
+    if (!/^\d{9,18}$/.test(acc))          return { ok: false, error: 'Bank account number must be 9 to 18 digits' };
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) return { ok: false, error: 'IFSC must be four letters, a zero, then six characters' };
+  }
+  if ((mode === 'UPI' || mode === 'Both') && !qr) return { ok: false, error: 'No UPI QR was sent' };
+  if (qr && !/^data:image\/(png|jpeg);base64,/.test(qr)) return { ok: false, error: 'The QR must be a PNG or JPEG picture' };
+  if (qr.length > 48000) return { ok: false, error: 'That QR picture is too large for one cell' };
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);          // two people saving the same person at once
+  try {
+    var sh  = ocPaySheet_();
+    var r   = ocPayRow_(sh, email);
+    if (!r) r = Math.max(sh.getLastRow() + 1, 2);
+    sh.getRange(r, 4).setNumberFormat('@');   // before writing, or 0012… loses its zeros
+    sh.getRange(r, 1, 1, OC_PAY_HEAD.length)
+      .setValues([[email, mode, String(p.bankName || '').trim(), acc, ifsc, qr, new Date(), who]]);
+    return { ok: true, data: { saved: true } };
+  } finally {
+    lock.releaseLock();
+  }
+}
+```
+
+## 3 — Deploy and check
+
+**Deploy → Manage deployments → ✏️ → Version: New version → Deploy** (same
+`/exec` URL).
+
+Then, signed in as one of the four, open **Employees → tap a name → Edit**, tick
+**Bank Account**, fill the three fields and save. A `PayDetails` tab appears with
+one row. Signed in as anybody else the block is not drawn at all, and a direct
+`getPayDetails` call comes back `You are not allowed to see payment details`.
+
+> The QR is stored as the picture itself, inside the cell, not as a Drive link —
+> a Drive file would open only for whoever owns it, and these have to open for
+> all four.
