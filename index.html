@@ -821,7 +821,9 @@ function go(v){
 }
 function loadingView(msg){ $('#main').innerHTML = `<div class="loading-view"><div class="spin dark" style="width:26px;height:26px"></div>${msg||'Loading…'}</div>`; }
 function toast(msg, type=''){ const t=$('#toast'); t.className='toast '+type; t.textContent=msg; t.style.display='block'; clearTimeout(t._t); t._t=setTimeout(()=>t.style.display='none', 3500); }
-function modal(html){ $('#modalBox').innerHTML=html; $('#modalBg').classList.add('open'); }
+/* wide = the roomy box a month of days needs; left out, nothing changes. The
+   class is set every time, so one wide modal cannot leave the next one wide. */
+function modal(html, wide){ const b=$('#modalBox'); b.className='modal'+(wide?' modal-xl':''); b.innerHTML=html; $('#modalBg').classList.add('open'); }
 function closeModal(){ $('#modalBg').classList.remove('open'); }
 $('#modalBg').addEventListener('click', e=>{ if(e.target.id==='modalBg') closeModal(); });
 
@@ -2177,7 +2179,9 @@ function drawReports(){
   $('#repTable').innerHTML=`<thead><tr><th>Date</th><th>Employee</th><th>Shift</th><th>Punch In</th><th>Punch Out</th><th>Hours</th><th>Status</th><th>Proof</th>${repCanEdit()?'<th>Fix</th>':''}</tr></thead>
   <tbody>${sorted.length?sorted.map(r=>`<tr>
     <td>${fmtDW(r.date)}</td>
-    <td><div class="who"><div class="avatar">${INITIALS(r.name)}</div><div><div>${esc(r.name)}</div><div class="em">#${esc(r.code)}</div></div></div></td>
+    <td><div class="who who-tap" role="button" tabindex="0" title="Tap the name for this person's whole month"
+      onclick="repPerson(${jsArg(r.name)},${jsArg(r.email||'')})"
+      onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();repPerson(${jsArg(r.name)},${jsArg(r.email||'')});}"><div class="avatar">${INITIALS(r.name)}</div><div><div class="who-name">${esc(r.name)}</div><div class="em">#${esc(r.code)}</div></div></div></td>
     <td class="num">${fmtT(r.timing)}</td>
     <td class="num">${r.punchIn?fmtTs(r.punchIn):'—'}</td>
     <td class="num">${r.punchOut?fmtTs(r.punchOut):'—'}</td>
@@ -2187,6 +2191,78 @@ function drawReports(){
     ${repCanEdit()?`<td>${repEditBtn(r)}</td>`:''}
   </tr>`).join(''):`<tr><td colspan="${repCanEdit()?9:8}"><div class="empty">No records found</div></td></tr>`}</tbody>`;
 }
+/* ---------- One person's month, from their name in the table ----------
+   The report table is a list of days. Reading one person's month out of it
+   meant filtering by hand every time, so the name now opens the month itself:
+   the counts, the calendar and every day in order. Nothing new is asked of the
+   backend - these are the rows the screen already holds, or one getReports
+   call when the screen is showing a single day or a date range instead. */
+async function repPerson(name, email){
+  const who = String(name || '');
+  modal(`<h3>${esc(who)}</h3><div class="msub">Loading ${esc(MONTH_NAME(S.month))}\u2026</div>`, true);
+  let rows = S.cache.reports || [];
+  if(repFilter.span !== 'month'){
+    try{ const d = await api('getReports', {month:S.month}); rows = d.rows || []; }
+    catch(e){
+      return modal(`<h3>${esc(who)}</h3><div class="msub">${esc(MONTH_NAME(S.month))}</div>
+      <div class="empty">${esc(e.message || 'That month could not be loaded')}</div>
+      <div class="modal-foot"><button class="btn btn-o" onclick="closeModal()">Close</button></div>`, true);
+    }
+  }
+  const em = String(email || '').toLowerCase();
+  const mine = rows.filter(r => em ? String(r.email || '').toLowerCase() === em : r.name === who)
+                   .sort((a,b) => String(a.date).localeCompare(String(b.date)));
+
+  const c = {present:0, half:0, absent:0, leave:0, off:0, late:0};
+  let secs = 0, worked = 0;
+  mine.forEach(r => {
+    const s = r.status;
+    if(s === 'Present' || s === 'Working') c.present++;
+    else if(s === 'Half Day') c.half++;
+    else if(s === 'Absent') c.absent++;
+    else if(s === 'Paid Leave') c.leave++;
+    else c.off++;                       /* week off, holiday, festival holiday */
+    if(r.late) c.late++;
+    /* Hours come from the punches, the same sum the table shows. A day still
+       open has no punch out, so it adds nothing rather than a wrong figure. */
+    const x = ocWorkSecs(r);
+    if(x != null && x > 0){ secs += x; worked++; }
+  });
+
+  const first = mine[0] || {};
+  const stat = (label, val, col) => `<div class="pstat"><b style="color:${col}">${val}</b><span>${label}</span></div>`;
+  const body = mine.length ? `
+    <div class="pstats">
+      ${stat('Present', c.present, 'var(--good)')}
+      ${stat('Half Day', c.half, 'var(--warn)')}
+      ${stat('Absent', c.absent, 'var(--crit)')}
+      ${stat('Paid Leave', c.leave, 'var(--violet)')}
+      ${stat('Off / Holiday', c.off, 'var(--muted)')}
+      ${stat('Late', c.late, 'var(--serious)')}
+    </div>
+    <div class="pstats two">
+      ${stat('Hours this month', fmtHMS(secs), 'var(--ink)')}
+      ${stat(worked ? 'Average over ' + worked + ' day' + (worked === 1 ? '' : 's') : 'Average a day', worked ? fmtHMS(secs / worked) : '\u2014', 'var(--ink)')}
+    </div>
+    ${calendarView(mine, S.month)}
+    <div class="tbl-wrap pdays">
+      <table><thead><tr><th>Date</th><th>Punch In</th><th>Punch Out</th><th>Hours</th><th>Status</th></tr></thead>
+      <tbody>${mine.map(r => `<tr>
+        <td>${fmtDW(r.date)}</td>
+        <td class="num">${r.punchIn ? fmtTs(r.punchIn) : '\u2014'}</td>
+        <td class="num">${r.punchOut ? fmtTs(r.punchOut) : '\u2014'}</td>
+        <td class="num">${hrsHMS(r) || '\u2014'}</td>
+        <td>${chip(r.status)}${r.late ? ' <span class="chip c-late">Late</span>' : ''}</td></tr>`).join('')}</tbody></table>
+    </div>`
+    : `<div class="empty">Nothing recorded for ${esc(MONTH_NAME(S.month))}</div>`;
+
+  modal(`<h3 style="display:flex;align-items:center;gap:10px"><span class="avatar">${INITIALS(who)}</span>${esc(who)}</h3>
+  <div class="msub">${first.code ? '#' + esc(String(first.code)) + ' \u00b7 ' : ''}${esc(MONTH_NAME(S.month))}${first.timing ? ' \u00b7 shift ' + esc(fmtT(first.timing)) : ''}</div>
+  ${body}
+  <div class="modal-foot"><button class="btn btn-o" onclick="closeModal()">Close</button>
+  <button class="btn btn-p" onclick="closeModal();repFilter.emp=${jsArg(who)};repFilter.status='';repFilter.span='month';repFilter.mode='table';renderReports()">Open in the table</button></div>`, true);
+}
+
 /* ---------- Correcting a punch time (HR only) ----------------------------
    A missed or mistyped punch is fixed on the raw Attendance sheet, so the hours,
    the Present/Half/Absent status and the payslip all follow from the correction

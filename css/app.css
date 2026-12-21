@@ -931,3 +931,19 @@ html.show-intro body{overflow:hidden}
 .qrv-img{display:block;width:100%;max-width:340px;max-height:60vh;object-fit:contain;margin:0 auto;background:#fff;border-radius:10px;padding:14px}
 .qrv-hint{margin:12px 0 14px;font-size:12.5px;color:var(--muted)}
 @media (max-width:560px){ .qrrow{gap:10px} .payseg{gap:6px} .payopt{padding:7px 11px} }
+
+/* ---------- ONE PERSON'S MONTH (opened from a name in the report table) ---------- */
+.modal.modal-xl{max-width:760px}
+.pstats{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:14px 0}
+.pstats.two{grid-template-columns:repeat(2,1fr);margin-top:0}
+.pstat{background:var(--surface2);border:1px solid var(--hairline);border-radius:10px;padding:10px 8px;text-align:center}
+.pstat b{display:block;font-size:17px;letter-spacing:-.02em;line-height:1.25}
+.pstat span{font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.pdays{max-height:300px;overflow:auto;margin-top:14px}
+.pdays table{font-size:13px}
+.pdays thead th{position:sticky;top:0;background:var(--surface);z-index:1}
+@media (max-width:620px){
+  .pstats{grid-template-columns:repeat(3,1fr)}
+  .pstat b{font-size:15px}
+  .pdays{max-height:260px}
+}
